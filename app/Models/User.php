@@ -27,6 +27,7 @@ class User extends Authenticatable
         'avatar',
         'auth_provider',
         'install_id',
+        'device_id',
         'rc_user_id',
         'role',
         'use_case',
@@ -45,6 +46,9 @@ class User extends Authenticatable
         'remember_token',
         // An auth credential for the legacy bridge — never serialise it.
         'legacy_token',
+        // Finds this account again after a reinstall (see
+        // DeviceAuthController::anonymous), so it is never handed out.
+        'device_id',
     ];
 
     /**
@@ -105,10 +109,22 @@ class User extends Authenticatable
      * scan that found braille is filed there, by the app or by the OCR host.
      * Empty results are the scans that found nothing, and do not count.
      * Scans the person removed from history (hidden_at) still count.
+     *
+     * The free scans belong to the phone, not the account: scans made by any
+     * account last seen on the same device_id count too. Otherwise signing
+     * out of Google, or deleting and reinstalling the app, would mint a fresh
+     * account with a fresh set. Accounts from app versions that do not send a
+     * device_id are counted on their own, as before.
      */
     public function freeScansLeft(): int
     {
-        $used = $this->translations()
+        $owners = [$this->id];
+        if (!empty($this->device_id)) {
+            $owners = static::where('device_id', $this->device_id)
+                ->pluck('id')->push($this->id)->unique()->all();
+        }
+
+        $used = Translation::whereIn('user_id', $owners)
             ->whereNotNull('result')
             ->whereRaw("TRIM(result) <> ''")
             ->count();

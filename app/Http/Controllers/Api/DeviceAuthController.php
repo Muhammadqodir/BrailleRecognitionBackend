@@ -27,13 +27,20 @@ class DeviceAuthController extends Controller
     /**
      * Mint (or recover) an anonymous account for a device.
      *
-     * POST /api/auth/anonymous  { install_id }
+     * POST /api/auth/anonymous  { install_id, device_id? }
+     *
+     * device_id (app 4.5.1+) is a hash of an id that outlives the app: a
+     * Keychain item on iOS, ANDROID_ID on Android. install_id is not — the app
+     * mints it on first launch — so before device_id every reinstall became a
+     * new account with a fresh set of free scans.
      */
     public function anonymous(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'install_id' => ['required', 'string', 'min:8', 'max:64'],
+            'device_id' => ['nullable', 'string', 'alpha_dash', 'min:16', 'max:64'],
         ]);
+        $deviceId = $validated['device_id'] ?? null;
 
         // Same install asking twice — a retry, or a reinstall that kept its
         // preferences. Return the same account rather than orphaning whatever
@@ -42,12 +49,32 @@ class DeviceAuthController extends Controller
             ->where('auth_provider', 'anonymous')
             ->first();
 
+        // A reinstall: the preferences (and the install id) went with the app,
+        // the device id did not. Hand back the account this phone had, with its
+        // history, its purchases and its used free scans. Only an anonymous
+        // one — a signed-in account still needs its sign-in.
+        if (!$user && $deviceId) {
+            $user = User::where('device_id', $deviceId)
+                ->where('auth_provider', 'anonymous')
+                ->latest('id')
+                ->first();
+            $user?->forceFill(['install_id' => $validated['install_id']]);
+        }
+
         if (!$user) {
             $user = User::create([
                 'install_id' => $validated['install_id'],
+                'device_id' => $deviceId,
                 'auth_provider' => 'anonymous',
                 'rc_user_id' => $this->mintRcUserId(),
             ]);
+        }
+
+        if ($deviceId && $user->device_id !== $deviceId) {
+            $user->device_id = $deviceId;
+        }
+        if ($user->isDirty()) {
+            $user->save();
         }
 
         return $this->issue($user, 'anonymous account ready');
@@ -199,6 +226,7 @@ class DeviceAuthController extends Controller
             $existing->{$column} = $identity->id;
             $existing->auth_provider = $identity->provider;
             $existing->install_id = $current->install_id ?: $existing->install_id;
+            $existing->device_id = $current->device_id ?: $existing->device_id;
             $existing->last_seen_at = now();
             $existing->save();
 

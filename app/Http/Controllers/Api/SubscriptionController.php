@@ -33,6 +33,7 @@ class SubscriptionController extends Controller
     public function show(Request $request): JsonResponse
     {
         $user = $request->user();
+        $this->rememberDevice($request, $user);
         $sub = $user->subscription()->first();
 
         if (!$sub || !$sub->grantsAccess()) {
@@ -53,9 +54,27 @@ class SubscriptionController extends Controller
     public function sync(Request $request): JsonResponse
     {
         $user = $request->user();
+        $this->rememberDevice($request, $user);
         $this->revenueCat->sync($user);
 
         return response()->json(['data' => $this->payload($user->fresh())]);
+    }
+
+    /**
+     * Notes which phone the account is on, from the X-Device-Id header the app
+     * sends from 4.5.1 on. Free scans are counted per device (see
+     * User::freeScansLeft), and installs that had their account before that
+     * version only tell us here: they never ask /auth/anonymous again.
+     */
+    private function rememberDevice(Request $request, $user): void
+    {
+        $deviceId = trim((string) $request->header('X-Device-Id', ''));
+        if (!preg_match('/^[A-Za-z0-9_-]{16,64}$/', $deviceId)) {
+            return;
+        }
+        if ($user->device_id !== $deviceId) {
+            $user->forceFill(['device_id' => $deviceId])->save();
+        }
     }
 
     private function payload($user): array
