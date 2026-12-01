@@ -245,9 +245,9 @@ class DashboardController extends Controller
 
     /**
      * Who the period's new installs are: platform, the role answered in
-     * onboarding, and the phone's language.
+     * onboarding, how they heard about the app, and the phone's language.
      *
-     * @return array{platform: list<array{key: string, count: int, previous: int}>, role: list<array{key: string|null, count: int}>, language: list<array{key: string|null, count: int}>}
+     * @return array{platform: list<array{key: string, count: int, previous: int}>, role: list<array{key: string|null, count: int}>, heardFrom: list<array{key: string|null, count: int}>, language: list<array{key: string|null, count: int}>}
      */
     private function newUsersBy(Period $period, Period $previous): array
     {
@@ -295,8 +295,45 @@ class DashboardController extends Controller
         return [
             'platform' => $platform,
             'role' => $role->all(),
+            'heardFrom' => $this->heardFrom($installs, $total),
             'language' => collect($language)->map(fn (int $count, string $code) => ['key' => $code === '' ? null : $code, 'count' => $count])->values()->all(),
         ];
+    }
+
+    /**
+     * How the period's new installs heard about the app, from the onboarding
+     * question (app versions after 4.6.0). Someone who went back and changed
+     * the answer counts once, with the last one. Installs with no answer —
+     * older app versions, or people who left onboarding before it — are the
+     * null row.
+     *
+     * @return list<array{key: string|null, count: int}>
+     */
+    private function heardFrom(Builder $installs, int $total): array
+    {
+        $answers = fn () => DB::table('analytics_events')
+            ->where('name', 'onboarding_answered')
+            ->where('props->question', 'heard_from')
+            ->whereIn('install_id', $installs);
+
+        $latest = $answers()->selectRaw('MAX(id)')->groupBy('install_id');
+
+        $rows = $answers()
+            ->whereIn('id', $latest)
+            ->get(['props'])
+            ->map(fn ($row) => json_decode((string) $row->props, true)['answer'] ?? null)
+            ->filter(fn ($answer) => is_string($answer) && $answer !== '')
+            ->countBy()
+            ->sortDesc()
+            ->map(fn (int $count, string $answer) => ['key' => $answer, 'count' => $count])
+            ->values();
+
+        $answered = $rows->sum('count');
+        if ($total - $answered > 0) {
+            $rows->push(['key' => null, 'count' => $total - $answered]);
+        }
+
+        return $rows->all();
     }
 
     /**

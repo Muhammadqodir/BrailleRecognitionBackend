@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 export interface NewUsersBy {
     platform: { key: 'ios' | 'android'; count: number; previous: number }[];
     role: { key: string | null; count: number }[];
+    heardFrom: { key: string | null; count: number }[];
     language: { key: string | null; count: number }[];
 }
 
@@ -132,6 +133,17 @@ export function RankedCard({
 
 export function RoleCard({ rows }: { rows: NewUsersBy['role'] }) {
     return <RankedCard title="New users by type" description="The role picked in onboarding" rows={rows} label={(key) => key ?? 'Not answered'} />;
+}
+
+export function HeardFromCard({ rows }: { rows: NewUsersBy['heardFrom'] }) {
+    return (
+        <RankedCard
+            title="How they heard about us"
+            description="Answered in onboarding, app versions after 4.6.0"
+            rows={rows}
+            label={(key) => key ?? 'No answer (older app or left onboarding)'}
+        />
+    );
 }
 
 export function LanguageCard({ rows }: { rows: NewUsersBy['language'] }) {

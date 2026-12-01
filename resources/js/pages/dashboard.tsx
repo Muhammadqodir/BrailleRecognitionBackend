@@ -2,7 +2,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { NewTabLink } from '@/components/new-tab-link';
-import { LanguageCard, PlatformCard, RoleCard, type NewUsersBy } from '@/components/dashboard/breakdowns';
+import { HeardFromCard, LanguageCard, PlatformCard, RoleCard, type NewUsersBy } from '@/components/dashboard/breakdowns';
 import { CountryCard, type CountriesData } from '@/components/dashboard/country-card';
 import { formatMoney, formatNumber, formatRange } from '@/components/dashboard/format';
 import { GrowthChart, type GrowthPoint } from '@/components/dashboard/growth-chart';
@@ -126,9 +126,10 @@ export default function Dashboard({ period, kpis, growth, translationVolume, cou
 
                 <CountryCard data={countries} />
 
-                <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2 @5xl/main:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2 @7xl/main:grid-cols-4">
                     <PlatformCard data={newUsersBy.platform} />
                     <RoleCard rows={newUsersBy.role} />
+                    <HeardFromCard rows={newUsersBy.heardFrom} />
                     <LanguageCard rows={newUsersBy.language} />
                 </div>
 

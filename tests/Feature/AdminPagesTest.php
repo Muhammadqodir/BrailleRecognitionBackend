@@ -102,6 +102,14 @@ class AdminPagesTest extends TestCase
         $this->event($nowhere, 'app_opened', ['is_first_open' => true], 'en');
         $this->event($iphone, 'app_opened', ['is_first_open' => true], 'de-DE', 'ios', now()->subDays(5));
         $this->event($lastMonth, 'app_opened', ['is_first_open' => true], 'pt-BR', 'android', now()->subDays(40));
+        // How they heard: a changed answer counts once, as the last one; an
+        // install from before the period does not count at all.
+        $this->event($paying, 'onboarding_answered', ['question' => 'role', 'answer' => 'Teacher']);
+        $this->event($paying, 'onboarding_answered', ['question' => 'heard_from', 'answer' => 'YouTube']);
+        $this->event($paying, 'onboarding_answered', ['question' => 'heard_from', 'answer' => 'Store search']);
+        $this->event($anonymous, 'onboarding_answered', ['question' => 'heard_from', 'answer' => 'YouTube']);
+        $this->event($nowhere, 'onboarding_answered', ['question' => 'heard_from', 'answer' => 'YouTube'], 'en');
+        $this->event($lastMonth, 'onboarding_answered', ['question' => 'heard_from', 'answer' => 'TikTok'], 'pt-BR', 'android', now()->subDays(40));
 
         // RevenueCat: a trial today, a converted trial, a lifetime buy, a refund
         // today, a purchase last month, and a sandbox one that must not count.
@@ -156,6 +164,7 @@ class AdminPagesTest extends TestCase
                 ->where('countries.total', 4)
                 ->where('newUsersBy.platform', [['key' => 'ios', 'count' => 1, 'previous' => 0], ['key' => 'android', 'count' => 3, 'previous' => 1]])
                 ->where('newUsersBy.role', [['key' => 'Teacher', 'count' => 2], ['key' => 'Parent', 'count' => 1], ['key' => null, 'count' => 1]])
+                ->where('newUsersBy.heardFrom', [['key' => 'YouTube', 'count' => 2], ['key' => 'Store search', 'count' => 1], ['key' => null, 'count' => 1]])
                 ->where('newUsersBy.language.0', ['key' => 'pt', 'count' => 2])
                 // iOS stops on the store's last day; Android has no store data yet
                 ->where('funnel.platforms.0.platform', 'ios')
