@@ -10,11 +10,29 @@ use App\Http\Controllers\Admin\TranslationController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\ProfileDeletionController;
 use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 })->name('home');
+
+/*
+| braillescanner.com/app: the one link for videos, posts and QR codes. A phone
+| goes straight to its store; anything else lands on the home page (which links
+| both). 302 + no-store, since the answer depends on the device.
+*/
+Route::get('/app', function (Request $request) {
+    $ua = (string) $request->userAgent();
+    $to = match (true) {
+        (bool) preg_match('/iPhone|iPad|iPod/i', $ua) => 'https://apps.apple.com/app/id1669110413',
+        stripos($ua, 'Android') !== false => 'https://play.google.com/store/apps/details?id=uz.mq.braillerecognition'
+            .'&referrer='.rawurlencode('utm_source=braillescanner.com&utm_medium=app_link'),
+        default => url('/'),
+    };
+
+    return redirect()->away($to)->header('Cache-Control', 'no-store');
+})->name('app.link');
 
 Route::get('/privacy-policy', function () {
     return view('privacy');
