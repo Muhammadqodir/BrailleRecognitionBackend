@@ -46,13 +46,13 @@ class AdminPagesTest extends TestCase
     }
 
     /** A RevenueCat webhook event as we store it. */
-    private function storeEvent(string $type, string $store, array $payload, Carbon $at, string $environment = 'PRODUCTION'): void
+    private function storeEvent(string $type, string $store, array $payload, Carbon $at, string $environment = 'PRODUCTION', string $product = 'braille_premium_monthly'): void
     {
         DB::table('subscription_events')->insert([
             'event_id' => (string) Str::uuid(),
             'rc_user_id' => $payload['original_app_user_id'],
             'type' => $type,
-            'product_id' => 'braille_premium_monthly',
+            'product_id' => $product,
             'store' => $store,
             'environment' => $environment,
             'payload' => json_encode(['type' => $type, 'store' => $store, 'environment' => $environment, ...$payload]),
@@ -184,6 +184,73 @@ class AdminPagesTest extends TestCase
                 ->where('funnel.platforms.1.steps.4.count', 1)
                 ->where('brailleLanguages.0.lang', 'EN')
                 ->has('subscriptionEvents', 6)
+            );
+    }
+
+    public function test_dashboard_draws_a_portrait_of_who_pays(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-19 12:00:00'));
+
+        $teacher = User::factory()->create(['rc_user_id' => 'rc-t', 'auth_provider' => 'google', 'role' => 'Teacher', 'use_case' => 'Teaching']);
+        $buyer = User::factory()->create(['rc_user_id' => 'rc-b', 'auth_provider' => 'anonymous']);
+
+        // The teacher installs, answers, scans twice, starts a trial a day
+        // later from onboarding, scans three more times, and converts.
+        $this->event($teacher, 'app_opened', ['is_first_open' => true], 'en-US', 'ios', now()->subDays(10));
+        $this->event($teacher, 'onboarding_answered', ['question' => 'heard_from', 'answer' => 'YouTube'], 'en-US', 'ios', now()->subDays(10));
+        $this->event($teacher, 'trial_started', ['placement' => 'onboarding'], 'en-US', 'ios', now()->subDays(9));
+        foreach ([10, 10, 5, 4, 1] as $daysAgo) {
+            $scan = $teacher->translations()->create(['lang' => 'EN2', 'result' => 'Hi']);
+            DB::table('translations')->where('id', $scan->id)->update(['created_at' => now()->subDays($daysAgo)->addHour()]);
+        }
+        $this->storeEvent('INITIAL_PURCHASE', 'APP_STORE', ['original_app_user_id' => 'rc-t', 'period_type' => 'TRIAL', 'price' => 0, 'country_code' => 'US'], now()->subDays(9), product: 'braille_premium_yearly');
+        $this->storeEvent('RENEWAL', 'APP_STORE', ['original_app_user_id' => 'rc-t', 'period_type' => 'NORMAL', 'price' => 29.99, 'is_trial_conversion' => true, 'country_code' => 'US'], now()->subDays(2), product: 'braille_premium_yearly');
+
+        // Someone in Germany buys lifetime right away when out of free scans.
+        $this->event($buyer, 'app_opened', ['is_first_open' => true], 'de-DE', 'android', now()->subDays(3));
+        $this->event($buyer, 'purchase_completed', ['placement' => 'scan_gate'], 'de-DE', 'android', now()->subDays(1));
+        $this->storeEvent('NON_RENEWING_PURCHASE', 'PLAY_STORE', ['original_app_user_id' => 'rc-b', 'price' => 49.99, 'country_code' => 'DE'], now()->subDays(1), product: 'braille_premium_lifetime');
+
+        // A payer with no account here, and one from before the period.
+        $this->storeEvent('INITIAL_PURCHASE', 'PLAY_STORE', ['original_app_user_id' => 'rc-x', 'period_type' => 'NORMAL', 'price' => 4.99, 'country_code' => 'BR'], now());
+        $this->storeEvent('INITIAL_PURCHASE', 'PLAY_STORE', ['original_app_user_id' => 'rc-old', 'period_type' => 'NORMAL', 'price' => 4.99, 'country_code' => 'BR'], now()->subDays(40));
+
+        $this->actingAs($this->admin, 'admin')->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('customers.paid.summary.people', 3)
+                ->where('customers.paid.summary.revenue', 84.97)
+                ->where('customers.paid.summary.linked', 2)
+                ->where('customers.paid.summary.signedIn', 1)
+                // the teacher saw 2 scans before buying, the buyer none
+                ->where('customers.paid.summary.medianScansBefore', 1)
+                ->where('customers.paid.by.country', [['key' => 'BR', 'count' => 1], ['key' => 'DE', 'count' => 1], ['key' => 'US', 'count' => 1]])
+                ->where('customers.paid.by.heardFrom', [['key' => 'YouTube', 'count' => 1], ['key' => null, 'count' => 2]])
+                ->where('customers.paid.by.paywall', [['key' => 'onboarding', 'count' => 1], ['key' => 'scan_gate', 'count' => 1], ['key' => null, 'count' => 1]])
+                // newest first: the unmatched payer today, then the buyer, then the teacher
+                ->where('customers.paid.people.0.userId', null)
+                ->where('customers.paid.people.1.plan', 'Lifetime')
+                ->where('customers.paid.people.1.path', 'Paid straight away')
+                ->where('customers.paid.people.1.daysToBuy', 2)
+                ->where('customers.paid.people.2', fn ($teacherRow) => $teacherRow['userId'] === $teacher->id
+                    && $teacherRow['country'] === 'US'
+                    && $teacherRow['plan'] === 'Yearly'
+                    && $teacherRow['price'] === 29.99
+                    && $teacherRow['path'] === 'After a free trial'
+                    && $teacherRow['role'] === 'Teacher'
+                    && $teacherRow['useCase'] === 'Teaching'
+                    && $teacherRow['heardFrom'] === 'YouTube'
+                    && $teacherRow['paywall'] === 'onboarding'
+                    && $teacherRow['language'] === 'en'
+                    && $teacherRow['account'] === 'google'
+                    && $teacherRow['daysToBuy'] === 1
+                    && $teacherRow['scansBefore'] === 2
+                    && $teacherRow['scansAfter'] === 3
+                    && $teacherRow['brailleLanguage'] === 'EN2')
+                // the teacher's trial started in the period and converted
+                ->where('customers.trial.summary.people', 1)
+                ->where('customers.trial.summary.converted', 1)
+                ->where('customers.trial.people.0.converted', true)
             );
     }
 

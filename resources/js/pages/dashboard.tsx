@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { NewTabLink } from '@/components/new-tab-link';
 import { HeardFromCard, LanguageCard, PlatformCard, RoleCard, type NewUsersBy } from '@/components/dashboard/breakdowns';
 import { CountryCard, type CountriesData } from '@/components/dashboard/country-card';
+import { CustomersPortrait, type CustomersData } from '@/components/dashboard/customers-portrait';
 import { formatMoney, formatNumber, formatRange } from '@/components/dashboard/format';
 import { GrowthChart, type GrowthPoint } from '@/components/dashboard/growth-chart';
 import { KpiCard, type Kpi } from '@/components/dashboard/kpi-card';
@@ -57,6 +58,7 @@ interface DashboardProps {
     countries: CountriesData;
     newUsersBy: NewUsersBy;
     funnel: FunnelData;
+    customers: CustomersData;
     brailleLanguages: LanguageRow[];
     subscriptionEvents: SubscriptionEvent[];
     recentUsers: RecentUser[];
@@ -89,7 +91,7 @@ function timeAgo(iso: string): string {
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export default function Dashboard({ period, kpis, growth, translationVolume, countries, newUsersBy, funnel, brailleLanguages, subscriptionEvents, recentUsers }: DashboardProps) {
+export default function Dashboard({ period, kpis, growth, translationVolume, countries, newUsersBy, funnel, customers, brailleLanguages, subscriptionEvents, recentUsers }: DashboardProps) {
     const { routes } = usePage<SharedProps>().props;
     const [loading, setLoading] = useState(false);
     const buckets = growth.map((point) => point.date);
@@ -132,6 +134,8 @@ export default function Dashboard({ period, kpis, growth, translationVolume, cou
                     <HeardFromCard rows={newUsersBy.heardFrom} />
                     <LanguageCard rows={newUsersBy.language} />
                 </div>
+
+                <CustomersPortrait data={customers} usersUrl={routes.users} />
 
                 <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <TranslationVolume data={translationVolume} period={period} activeUsers={activeUsers} />

@@ -26,7 +26,7 @@ class Purchases
     private const CHARGES = ['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE'];
 
     /**
-     * @return Collection<int, array{date: string, platform: string, country: string, user: string, trial: bool, firstPayment: bool, revenue: float, proceeds: float}>
+     * @return Collection<int, array{date: string, at: string, type: string, platform: string, country: string, user: string, userId: int|null, product: string|null, trial: bool, firstPayment: bool, revenue: float, proceeds: float}>
      */
     public static function between(CarbonInterface $from, CarbonInterface $to): Collection
     {
@@ -35,7 +35,7 @@ class Purchases
             ->where('environment', 'PRODUCTION')
             ->whereIn('store', array_keys(self::STORES))
             ->orderBy('created_at')
-            ->get(['type', 'store', 'rc_user_id', 'payload', 'created_at'])
+            ->get(['type', 'store', 'rc_user_id', 'user_id', 'product_id', 'payload', 'created_at'])
             ->map(fn (object $row) => self::row($row))
             ->filter()
             ->values();
@@ -71,10 +71,14 @@ class Purchases
 
         return [
             'date' => Carbon::parse($row->created_at)->toDateString(),
+            'at' => Carbon::parse($row->created_at)->toDateTimeString(),
+            'type' => $type,
             'platform' => self::STORES[$row->store],
             'country' => strtoupper((string) ($event['country_code'] ?? '')),
             // The anonymous id a purchase starts under is the stable one.
             'user' => (string) ($event['original_app_user_id'] ?? $row->rc_user_id),
+            'userId' => $row->user_id !== null ? (int) $row->user_id : null,
+            'product' => $row->product_id ?? ($event['product_id'] ?? null),
             'trial' => $trial,
             'firstPayment' => $firstPayment,
             'revenue' => $revenue,
