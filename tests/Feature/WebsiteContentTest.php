@@ -47,7 +47,10 @@ class WebsiteContentTest extends TestCase
         foreach (config('site.social') as $social) {
             $home->assertSee('href="'.$social['url'].'"', false);
         }
-        $this->get('/contact')->assertSee('href="https://www.instagram.com/brailletranslator/"', false);
+        // The contact page has them twice: its own Follow us card and the footer.
+        $contact = $this->get('/contact')->getContent();
+        $this->assertStringContainsString('<nav class="follow"', $contact);
+        $this->assertSame(2, substr_count($contact, 'href="https://www.instagram.com/brailletranslator/"'));
     }
 
     public function test_a_message_is_saved_and_thanks_in_its_language(): void

@@ -55,6 +55,10 @@
 .side .ic svg{width:22px;height:22px;stroke:var(--brand);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .side .row small{display:block;color:var(--muted);font-size:13px}
 .side .row a{font-weight:600;overflow-wrap:anywhere}
+.side .follow{display:flex;flex-wrap:wrap;gap:10px}
+.side .follow a{width:44px;height:44px;border-radius:14px;background:var(--brand-soft);display:grid;place-items:center;color:var(--brand);transition:transform .15s}
+.side .follow a:hover{transform:translateY(-2px)}
+.side .follow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:900px){.contact{grid-template-columns:1fr}}
 @media(max-width:600px){.contact .form{padding:30px 22px}}
 </style>
@@ -145,6 +149,10 @@
             <span class="ic"><svg viewBox="0 0 24 24"><path d="M21 4 3 11l6 2.2L18 7l-7 7.6V20l3.4-3.6L18.5 19z"/></svg></span>
             <span><small>{!! __('contact.telegram') !!}</small><a href="https://t.me/m_qodir" target="_blank" rel="noopener">@m_qodir</a></span>
           </div>
+        </div>
+        <div class="card">
+          <h3>{!! __('site.follow_us') !!}</h3>
+          @include('partials.social', ['class' => 'follow'])
         </div>
         <div class="card">
           <h3>{!! __('contact.faq_h') !!}</h3>

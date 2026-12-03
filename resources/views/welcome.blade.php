@@ -172,14 +172,11 @@
 
 /* who */
 .who{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:50px}
-.who .card{padding:36px 34px 34px;position:relative;overflow:hidden}
+.who .card{padding:36px 34px 34px}
 .who .em{width:72px;height:72px;border-radius:20px;margin-bottom:24px}
 .who .em svg{width:40px;height:40px}
 .who h3{font-size:22px;margin-bottom:8px}
 .who p{color:var(--muted)}
-/* a faint braille cell in the corner of each card, like the footer */
-.who .card:after{content:"";position:absolute;right:-6px;top:22px;width:92px;height:132px;opacity:.07;
-  background:radial-gradient(circle,var(--ink) 9px,transparent 10px) 0 0/46px 44px}
 @media(max-width:900px){.who{grid-template-columns:1fr}}
 
 /* tips */
