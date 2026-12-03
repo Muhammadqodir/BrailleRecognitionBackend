@@ -18,6 +18,7 @@ return [
     'terms' => 'Условия использования',
     'delete_account' => 'Удалить аккаунт',
     'language' => 'Язык',
+    'follow_us' => 'Мы в соцсетях',
     'rights' => 'Все права защищены.',
     'appstore_small' => 'Загрузите в',
     'appstore' => 'App Store',

@@ -18,6 +18,7 @@ return [
     'terms' => 'Warunki korzystania',
     'delete_account' => 'Usuń konto',
     'language' => 'Język',
+    'follow_us' => 'Obserwuj nas',
     'rights' => 'Wszelkie prawa zastrzeżone.',
     'appstore_small' => 'Pobierz z',
     'appstore' => 'App Store',

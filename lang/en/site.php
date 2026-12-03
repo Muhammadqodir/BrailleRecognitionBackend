@@ -19,6 +19,7 @@ return [
     'terms' => 'Terms of use',
     'delete_account' => 'Delete account',
     'language' => 'Language',
+    'follow_us' => 'Follow us',
     'rights' => 'All rights reserved.',
     'appstore_small' => 'Download on the',
     'appstore' => 'App Store',

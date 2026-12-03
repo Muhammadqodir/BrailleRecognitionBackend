@@ -44,6 +44,7 @@
             'installUrl' => ['https://apps.apple.com/app/id1669110413', 'https://play.google.com/store/apps/details?id=uz.mq.braillerecognition'],
             'downloadUrl' => ['https://apps.apple.com/app/id1669110413', 'https://play.google.com/store/apps/details?id=uz.mq.braillerecognition'],
             'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
+            'sameAs' => array_column(config('site.social'), 'url'),
             'publisher' => ['@id' => $base.'/#organization'],
         ],
         [

@@ -39,6 +39,17 @@ class WebsiteContentTest extends TestCase
         $this->get('/ru/contact')->assertOk()->assertSee('<html lang="ru"', false)->assertSee('Связаться с нами');
     }
 
+    public function test_footer_links_the_social_pages_and_home_lists_them_for_search(): void
+    {
+        $home = $this->get('/ru')->assertOk()
+            ->assertSee('aria-label="Мы в соцсетях"', false)
+            ->assertSee('"sameAs":'.json_encode(array_column(config('site.social'), 'url'), JSON_UNESCAPED_SLASHES), false);
+        foreach (config('site.social') as $social) {
+            $home->assertSee('href="'.$social['url'].'"', false);
+        }
+        $this->get('/contact')->assertSee('href="https://www.instagram.com/brailletranslator/"', false);
+    }
+
     public function test_a_message_is_saved_and_thanks_in_its_language(): void
     {
         $this->post('/contact', $this->message())->assertRedirect('/ru/contact#form');

@@ -169,7 +169,12 @@ footer nav a:hover,footer nav a[aria-current]{color:var(--ink)}
 footer .langs{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:26px;font-size:14px}
 footer .langs a:hover,footer .langs a[aria-current]{color:var(--ink)}
 footer .langs a[aria-current]{font-weight:600}
-footer .copy{margin-top:18px;font-size:13px}
+footer .base{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px}
+footer .copy{font-size:13px}
+footer .social{display:flex;gap:10px}
+footer .social a{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line);color:var(--muted);transition:color .15s,border-color .15s}
+footer .social a:hover{color:var(--brand);border-color:var(--brand)}
+footer .social svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .cell{height:1em;width:.667em;margin-right:.28em;fill:currentColor;display:inline-block;vertical-align:top}
 .cell .o{opacity:.2}
 @media(max-width:600px){
@@ -214,7 +219,24 @@ footer .copy{margin-top:18px;font-size:13px}
         <a href="{{ Site::path($page ?? 'home', $l) }}" hreflang="{{ $l }}" lang="{{ $l }}" @if ($l === $loc) aria-current="true" @endif>{{ $cfg['name'] }}</a>
       @endforeach
     </div>
-    <div class="copy">© 2026 <a href="https://alfocus.uz" target="_blank">AL-FOCUS TECH LLC</a>. {{ __('site.rights') }}</div>
+    <div class="base">
+      <div class="copy">© 2026 <a href="https://alfocus.uz" target="_blank">AL-FOCUS TECH LLC</a>. {{ __('site.rights') }}</div>
+      @php
+        // Outline icons in the site's line style (1.6 stroke), one per config('site.social') entry.
+        $socialIcons = [
+              'instagram' => '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>',
+              'youtube' => '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.2 9.3v5.4l4.6-2.7z"/>',
+              'facebook' => '<circle cx="12" cy="12" r="9"/><path d="M15.2 8h-1.5a2.4 2.4 0 0 0-2.4 2.4V21M8.8 13h5.6"/>',
+              'x' => '<path d="M4 4h4.6L20 20h-4.6z"/><path d="M19.6 4l-6.5 7.4M4.4 20l6.5-7.4"/>',
+              'threads' => '<path d="M15.5 9v4.3c0 1.5.9 2.2 2 2.2 1.6 0 2.9-1.5 2.9-4.1 0-4.7-3.7-8-8.4-8-4.9 0-8.6 3.8-8.6 8.6 0 4.7 3.7 8.5 8.5 8.5 1.8 0 3.3-.4 4.7-1.2"/><circle cx="12" cy="12" r="3.5"/>',
+          ];
+      @endphp
+      <nav class="social" aria-label="{{ __('site.follow_us') }}">
+        @foreach (config('site.social') as $key => $social)
+          <a href="{{ $social['url'] }}" target="_blank" rel="noopener me" aria-label="{{ $social['name'] }}" title="{{ $social['name'] }}"><svg viewBox="0 0 24 24" aria-hidden="true">{!! $socialIcons[$key] !!}</svg></a>
+        @endforeach
+      </nav>
+    </div>
   </div>
 </footer>
 

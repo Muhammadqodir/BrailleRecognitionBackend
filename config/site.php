@@ -9,6 +9,15 @@ return [
 
     'host' => env('SITE_HOST', 'braillescanner.com'),
 
+    // The app's social pages, linked in the footer and listed as sameAs for search engines.
+    'social' => [
+        'instagram' => ['name' => 'Instagram', 'url' => 'https://www.instagram.com/brailletranslator/'],
+        'youtube' => ['name' => 'YouTube', 'url' => 'https://www.youtube.com/@brailletranslatorapp'],
+        'facebook' => ['name' => 'Facebook', 'url' => 'https://www.facebook.com/people/Braille-Translator-Scanner/61596851107833/'],
+        'x' => ['name' => 'X', 'url' => 'https://x.com/BrailleTranslat'],
+        'threads' => ['name' => 'Threads', 'url' => 'https://www.threads.com/@brailletranslator'],
+    ],
+
     // Public pages asked for on these hosts are sent to 'host' with a 301.
     'legacy_hosts' => ['braillerecognition.alfocus.uz', 'www.braillescanner.com'],
 
