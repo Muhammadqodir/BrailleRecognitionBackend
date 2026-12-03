@@ -123,6 +123,7 @@
 .pad .keys{display:flex;flex-wrap:wrap;gap:8px}
 .pad .keys .btn{height:44px}
 .pad p{flex-basis:100%;font-size:14px;color:var(--muted)}
+.page-body .card.scan{margin-top:32px}
 .scan{max-width:1040px;margin:28px auto 0;padding:28px 30px;display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .scan h2{font-size:24px;margin-bottom:6px}
 .scan p{color:var(--muted);max-width:560px}
