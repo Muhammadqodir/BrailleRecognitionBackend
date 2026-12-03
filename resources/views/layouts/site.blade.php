@@ -52,10 +52,17 @@
 <link rel="icon" href="/landing/icon.png">
 <link rel="apple-touch-icon" href="/landing/icon.png">
 @yield('jsonld')
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/poppins-regular-{{ app()->getLocale() === 'ru' ? 'cyrillic' : 'latin' }}.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/poppins-semibold-{{ app()->getLocale() === 'ru' ? 'cyrillic' : 'latin' }}.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* The app's own font: Poppins with Montserrat's Cyrillic letters (braille_recognition/fonts in the app repo),
+   self-hosted and split so pages without Cyrillic never fetch it. SemiBold also serves the 700/800 weights. */
+@font-face{font-family:Poppins;font-style:normal;font-weight:300;font-display:swap;src:url(/fonts/poppins-light-latin.woff2) format('woff2');unicode-range:U+0000-03FF,U+1E00-1EFF,U+2000-22FF,U+25A0-25FF,U+FB00-FB06}
+@font-face{font-family:Poppins;font-style:normal;font-weight:300;font-display:swap;src:url(/fonts/poppins-light-cyrillic.woff2) format('woff2');unicode-range:U+0400-052F,U+1C80-1C88,U+2116}
+@font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/poppins-regular-latin.woff2) format('woff2');unicode-range:U+0000-03FF,U+1E00-1EFF,U+2000-22FF,U+25A0-25FF,U+FB00-FB06}
+@font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/poppins-regular-cyrillic.woff2) format('woff2');unicode-range:U+0400-052F,U+1C80-1C88,U+2116}
+@font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/poppins-semibold-latin.woff2) format('woff2');unicode-range:U+0000-03FF,U+1E00-1EFF,U+2000-22FF,U+25A0-25FF,U+FB00-FB06}
+@font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/poppins-semibold-cyrillic.woff2) format('woff2');unicode-range:U+0400-052F,U+1C80-1C88,U+2116}
 /* Colours follow the app's own theme (themes.dart), light or dark with the system. */
 :root{
   --bg:#fff; --alt:#F3F7FA; --surface:#fff; --ink:#0B1B2B; --muted:#55687A; --line:#E3EAF0;
@@ -86,11 +93,11 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:17px}
+body{font-family:Poppins,system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:17px}
 img,video{display:block;max-width:100%}
 a{color:inherit;text-decoration:none}
 .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
-h1,h2,h3{letter-spacing:-.025em;line-height:1.08}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.12;text-wrap:balance}
 h2{font-size:clamp(32px,4.6vw,52px);font-weight:800}
 h3{font-size:22px;font-weight:700;letter-spacing:-.015em}
 .lead{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:620px}
@@ -103,7 +110,7 @@ section{padding:110px 0}
 .card,.tip,.post,.fc,.faq details{background:var(--surface);border-radius:var(--r-md);box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line)}
 
 /* the app's primary button: brand gradient, held at its strong end, blue glow */
-.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 24px;border:0;cursor:pointer;border-radius:24px;font-family:Poppins,Inter,sans-serif;font-weight:700;font-size:15px;color:#fff;background:var(--grad);box-shadow:var(--btn-shadow);transition:transform .15s,opacity .15s,filter .2s}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 24px;border:0;cursor:pointer;border-radius:24px;font-family:Poppins,system-ui,sans-serif;font-weight:700;font-size:15px;color:#fff;background:var(--grad);box-shadow:var(--btn-shadow);transition:transform .15s,opacity .15s,filter .2s}
 .btn:hover{filter:brightness(1.05)}
 .btn:active{transform:scale(.95);opacity:.85}
 

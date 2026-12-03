@@ -133,7 +133,7 @@
 .info .doc p{margin-bottom:14px}
 .steps3{display:grid;gap:14px;counter-reset:s}
 .steps3 .card{padding:22px 24px 22px 70px;position:relative}
-.steps3 .card:before{counter-increment:s;content:counter(s);position:absolute;left:22px;top:22px;width:32px;height:32px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font-family:Poppins,Inter,sans-serif;font-weight:700;font-size:15px}
+.steps3 .card:before{counter-increment:s;content:counter(s);position:absolute;left:22px;top:22px;width:32px;height:32px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font-family:Poppins,system-ui,sans-serif;font-weight:700;font-size:15px}
 .steps3 h3{font-size:18px;margin-bottom:6px}
 .steps3 p{color:var(--muted);font-size:16px}
 .abc{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px;margin-top:22px}
