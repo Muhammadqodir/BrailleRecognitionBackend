@@ -64,6 +64,8 @@ class LabelingController extends Controller
             'tags' => $labelPage->tags ?? [],
             // Clockwise; saved cells are in the turned photo, model cells and suggestions are not.
             'rotation' => $labelPage->rotation ?? 0,
+            // [x1, y1, x2, y2] kept of the turned photo, null = all of it.
+            'crop' => $labelPage->crop,
             'priority' => $labelPage->priority,
             'issues' => $labelPage->issues,
             // [x1, y1, x2, y2, pattern, detector score, dot margin]
@@ -92,6 +94,11 @@ class LabelingController extends Controller
 
         $data = $request->validate([
             'rotation' => ['nullable', 'integer', Rule::in(LabelPage::ROTATIONS)],
+            'crop' => ['nullable', 'array', 'size:4'],
+            'crop.0' => ['numeric', 'min:0', "max:{$width}"],
+            'crop.1' => ['numeric', 'min:0', "max:{$height}"],
+            'crop.2' => ['numeric', 'gt:crop.0', "max:{$width}"],
+            'crop.3' => ['numeric', 'gt:crop.1', "max:{$height}"],
             'cells' => ['present', 'array', 'max:3000'],
             'cells.*' => ['array', 'size:5'],
             'cells.*.0' => ['numeric', 'min:-2', "max:{$width}"],
@@ -106,11 +113,19 @@ class LabelingController extends Controller
             'seconds' => ['nullable', 'integer', 'min:0', 'max:7200'],
         ]);
 
+        // A crop of (nearly) the whole photo is no crop; cells outside the kept part are background.
+        $crop = isset($data['crop']) ? array_map(fn ($v) => (int) round((float) $v), $data['crop']) : null;
+        if ($crop && $crop[0] <= 1 && $crop[1] <= 1 && $crop[2] >= $width - 1 && $crop[3] >= $height - 1) {
+            $crop = null;
+        }
+        $cells = array_values(array_filter($data['cells'], fn (array $c) => LabelPage::inCrop($c, $crop)));
+
         $labelPage->update([
             'cells' => json_encode(array_map(fn (array $c) => [
                 round(max(0, (float) $c[0]), 1), round(max(0, (float) $c[1]), 1),
                 round(min($width, (float) $c[2]), 1), round(min($height, (float) $c[3]), 1), (int) $c[4],
-            ], $data['cells'])),
+            ], $cells)),
+            'crop' => $crop,
             'edits' => $data['edits'] ?? null,
             'tags' => array_values(array_unique($data['tags'] ?? [])),
             'rotation' => $rotation,

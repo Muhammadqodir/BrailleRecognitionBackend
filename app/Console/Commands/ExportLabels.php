@@ -41,6 +41,16 @@ class ExportLabels extends Command
                 [$width, $height] = LabelPage::frame($width, $height, $rotation);
                 $stem = 'hl_'.pathinfo($photo, PATHINFO_FILENAME);
                 $cells = $page->cellList();
+                // A cropped page is exported as the kept part only, its cells moved into it.
+                $crop = $page->crop;
+                if ($crop) {
+                    $crop = [max(0, (int) $crop[0]), max(0, (int) $crop[1]), min((int) $width, (int) $crop[2]), min((int) $height, (int) $crop[3])];
+                    $cells = array_values(array_map(fn (array $c) => [
+                        max(0, $c[0] - $crop[0]), max(0, $c[1] - $crop[1]),
+                        min($crop[2], $c[2]) - $crop[0], min($crop[3], $c[3]) - $crop[1], $c[4],
+                    ], array_filter($cells, fn (array $c) => LabelPage::inCrop($c, $crop))));
+                    [$width, $height] = [$crop[2] - $crop[0], $crop[3] - $crop[1]];
+                }
 
                 $boxes = array_map(fn (array $c) => [
                     round(($c[0] + $c[2]) / 2 / $width, 6), round(($c[1] + $c[3]) / 2 / $height, 6),
@@ -64,7 +74,7 @@ class ExportLabels extends Command
                     File::ensureDirectoryExists("{$base}/{$kind}{$sub}");
                 }
 
-                $this->writeImage(Storage::disk('public')->path($photo), "{$base}/images{$sub}/{$stem}.jpg", $rotation);
+                $this->writeImage(Storage::disk('public')->path($photo), "{$base}/images{$sub}/{$stem}.jpg", $rotation, $crop);
                 File::put("{$base}/patterns{$sub}/{$stem}.patterns.json", json_encode($patterns));
                 if ($split) {
                     File::put("{$base}/labels{$sub}/{$stem}.txt", implode('', array_map(fn ($b) => "0 {$b[0]} {$b[1]} {$b[2]} {$b[3]}\n", $boxes)));
@@ -80,10 +90,15 @@ class ExportLabels extends Command
         return self::SUCCESS;
     }
 
-    /** Copies the photo, turned clockwise by $rotation degrees when the labeler turned it. */
-    private function writeImage(string $from, string $to, int $rotation): void
+    /**
+     * Copies the photo, turned clockwise by $rotation degrees when the labeler
+     * turned it, then cut to $crop ([x1, y1, x2, y2] of the turned photo).
+     *
+     * @param  list<int>|null  $crop
+     */
+    private function writeImage(string $from, string $to, int $rotation, ?array $crop = null): void
     {
-        if ($rotation === 0) {
+        if ($rotation === 0 && ! $crop) {
             File::copy($from, $to);
 
             return;
@@ -92,7 +107,13 @@ class ExportLabels extends Command
         if ($image === false) {
             throw new \RuntimeException("Cannot read {$from}");
         }
-        // GD turns counter-clockwise.
-        imagejpeg(imagerotate($image, 360 - $rotation, 0), $to, 95);
+        if ($rotation !== 0) {
+            // GD turns counter-clockwise.
+            $image = imagerotate($image, 360 - $rotation, 0);
+        }
+        if ($crop) {
+            $image = imagecrop($image, ['x' => $crop[0], 'y' => $crop[1], 'width' => $crop[2] - $crop[0], 'height' => $crop[3] - $crop[1]]);
+        }
+        imagejpeg($image, $to, 95);
     }
 }

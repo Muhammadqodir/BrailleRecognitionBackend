@@ -27,7 +27,7 @@ class LabelPage extends Model
 
     protected $fillable = [
         'translation_id', 'split', 'status', 'skip_reason', 'priority', 'issues',
-        'suggestions', 'cells', 'edits', 'tags', 'rotation', 'admin_id', 'seconds', 'labeled_at',
+        'suggestions', 'cells', 'edits', 'tags', 'rotation', 'crop', 'admin_id', 'seconds', 'labeled_at',
     ];
 
     /**
@@ -40,10 +40,28 @@ class LabelPage extends Model
         return $rotation % 180 === 0 ? [$width, $height] : [$height, $width];
     }
 
+    /**
+     * Whether a box's centre is inside the kept part of the photo.
+     *
+     * @param  list<float|int>  $box  [x1, y1, x2, y2, ...]
+     * @param  list<float|int>|null  $crop
+     */
+    public static function inCrop(array $box, ?array $crop): bool
+    {
+        if (! $crop) {
+            return true;
+        }
+        $cx = ($box[0] + $box[2]) / 2;
+        $cy = ($box[1] + $box[3]) / 2;
+
+        return $cx >= $crop[0] && $cx <= $crop[2] && $cy >= $crop[1] && $cy <= $crop[3];
+    }
+
     protected function casts(): array
     {
         return [
             'rotation' => 'integer',
+            'crop' => 'array',
             'priority' => 'float',
             'issues' => 'array',
             'edits' => 'array',

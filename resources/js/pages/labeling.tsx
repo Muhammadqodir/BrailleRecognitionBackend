@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, Check, ChevronDown, Eye, EyeOff, Keyboard, LoaderCircle, Maximize, Redo2, RotateCw, ScanSearch, Sparkles, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Crop, Eye, EyeOff, Keyboard, LoaderCircle, Maximize, Redo2, RotateCw, ScanSearch, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { DotPad, Loupe } from '@/components/labeling/cell-panel';
@@ -71,6 +71,8 @@ interface PageData {
     tags: string[];
     /** Clockwise turn the saved cells are in. */
     rotation: number;
+    /** [x1, y1, x2, y2] of the turned photo kept when saved; null = all of it. */
+    crop: number[] | null;
     priority: number;
     issues: Record<string, number> | null;
     model_cells: number[][];
@@ -123,6 +125,7 @@ const SHORTCUTS: [string, string][] = [
     ['Delete', 'Delete the selected cells; the red boxes under them go too, also when cells are moved'],
     ['Arrows', 'Nudge (Shift: 5 px); Alt + arrows: resize'],
     ['R', 'Turn the photo a quarter clockwise, cells and all'],
+    ['X', 'Crop: drag the edges in to cut off the table and other background; Enter keeps the part inside (its cells only), Esc cancels'],
     ['M', 'Read the whole page again with the model, as it is turned now (replaces the cells; ⌘Z undoes). The number next to its button is the model threshold: lower it for faint pages'],
     ['H / D', 'Hide boxes / dots'],
     ['Space + drag, scroll', 'Pan'],
@@ -145,6 +148,7 @@ interface Draft {
     tags?: string[];
     /** The turn the draft's cells are in. */
     rotation?: number;
+    crop?: Box | null;
 }
 
 const draftKey = (id: number) => `labeling-draft:${id}`;
@@ -178,6 +182,14 @@ function formatHours(seconds: number): string {
     const h = Math.floor(seconds / 3600);
     const m = Math.round((seconds % 3600) / 60);
     return h ? `${h} h ${m} min` : `${m} min`;
+}
+
+/** Whether a box's centre is inside the crop (always, with no crop): the server keeps the same cells. */
+function inCrop(b: Box, crop: Box | null): boolean {
+    if (!crop) return true;
+    const cx = (b.x1 + b.x2) / 2;
+    const cy = (b.y1 + b.y2) / 2;
+    return cx >= crop.x1 && cx <= crop.x2 && cy >= crop.y1 && cy <= crop.y2;
 }
 
 /** The phone's cells (or a newer model's, same shape) as the page starts from them. */
@@ -230,6 +242,10 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     const [rotation, setRotation] = useState(0);
     const rotationRef = useRef(rotation);
     rotationRef.current = rotation;
+    /** The part of the turned photo kept: cells outside it are background. */
+    const [crop, setCrop] = useState<Box | null>(null);
+    /** Crop mode, with the crop as it was before, to put back on cancel. */
+    const [cropping, setCropping] = useState<{ before: Box | null } | null>(null);
     /** The photo as shown: the file itself, or a turned copy of it. */
     const [shownUrl, setShownUrl] = useState<string | null>(null);
     const [showBoxes, setShowBoxes] = useState(true);
@@ -311,6 +327,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                 active.current = { seconds: 0, last: Date.now() };
                 setPage(data);
                 setRotation(restore ? (restore.rotation ?? 0) : loadedRotation);
+                setCrop(restore ? (restore.crop ?? null) : data.crop ? boxOf(data.crop) : null);
+                setCropping(null);
                 setCells(start);
                 setSelectedId(null);
                 setRejected(new Set(restore?.rejected ?? []));
@@ -386,11 +404,11 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     useEffect(() => {
         if (!page || !dirty) return;
         const timer = window.setTimeout(
-            () => writeDraft(page.id, { base: page.labeled_at ?? null, savedAt: Date.now(), cells, rejected: [...rejected], tags, rotation }),
+            () => writeDraft(page.id, { base: page.labeled_at ?? null, savedAt: Date.now(), cells, rejected: [...rejected], tags, rotation, crop }),
             300,
         );
         return () => window.clearTimeout(timer);
-    }, [page, cells, rejected, tags, rotation, dirty]);
+    }, [page, cells, rejected, tags, rotation, crop, dirty]);
 
     const discardDraft = () => {
         if (!page) return;
@@ -398,6 +416,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         undo.current = [];
         redo.current = [];
         setRotation(initialRotation.current);
+        setCrop(page.crop ? boxOf(page.crop) : null);
+        setCropping(null);
         setCells(initialCells.current);
         setSelectedId(null);
         setRejected(new Set());
@@ -423,10 +443,12 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     }, [page, rotation]);
 
     const suggestions = useMemo(() => {
-        const candidates = pageSuggestions.map((cell, index) => ({ cell, index })).filter(({ cell, index }) => cell[5] >= SUGGEST_MIN && !rejected.has(index));
+        const candidates = pageSuggestions
+            .map((cell, index) => ({ cell, index }))
+            .filter(({ cell, index }) => cell[5] >= SUGGEST_MIN && !rejected.has(index) && inCrop(boxOf(cell), crop));
         const covered = new Set(match(candidates.map(({ cell }) => boxOf(cell)), cells, 0.2).map(([i]) => i));
         return candidates.filter((_, i) => !covered.has(i));
-    }, [pageSuggestions, cells, rejected]);
+    }, [pageSuggestions, cells, rejected, crop]);
 
     const ordered = useMemo(() => readingOrder(cells), [cells]);
     const selected = cells.find((c) => c.id === selectedId) ?? null;
@@ -518,7 +540,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
      * set by hand stay). Undo does not cross a turn: turn back instead.
      */
     const rotate = useCallback(() => {
-        if (!page) return;
+        if (!page || cropping) return;
         const from = rotationRef.current;
         const to = (from + 90) % 360;
         const turnedCells = cellsRef.current.map((c) => {
@@ -530,12 +552,13 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         lastBox.current = null;
         rotationRef.current = to;
         setRotation(to);
+        setCrop((c) => (c ? turnBox(c, from, to, page.width, page.height) : null));
         setCells(turnedCells);
         setSelectedId(null);
         setDirty(true);
         touch();
         void readDots(turnedCells.filter((c) => !c.dotsByHand));
-    }, [page, readDots, setSelectedId, touch]);
+    }, [page, cropping, readDots, setSelectedId, touch]);
 
     /**
      * Runs the model on the page as it is turned now and starts over from its
@@ -558,7 +581,11 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                 return;
             }
             snapshot();
-            const fresh = startCells(rows, pageSuggestions, nextId.current);
+            const fresh = startCells(
+                rows.filter((row) => inCrop(boxOf(row), crop)),
+                pageSuggestions,
+                nextId.current,
+            );
             nextId.current += fresh.length;
             setCells(fresh);
             setSelectedId(null);
@@ -568,7 +595,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             setSource({ kind: 'failed' });
             setNotice(`The model could not read the page: ${(e as Error).message}`);
         }
-    }, [page, detectorUrl, classifierUrl, turnedUrl, loadGray, source.kind, threshold, snapshot, pageSuggestions, setSelectedId]);
+    }, [page, detectorUrl, classifierUrl, turnedUrl, loadGray, source.kind, threshold, snapshot, pageSuggestions, setSelectedId, crop]);
 
     // A new threshold reads the page again once the spinner settles (and after a run that is going on).
     useEffect(() => {
@@ -576,6 +603,53 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         const t = setTimeout(() => void rereadPage(threshold), 500);
         return () => clearTimeout(t);
     }, [page, source.kind, threshold, rereadPage]);
+
+    // ---- crop ----
+    const startCrop = useCallback(() => {
+        if (!page) return;
+        setCropping({ before: crop });
+        setSelectedId(null);
+        // Starts from the whole photo, a little in from its edges, for the edges to be dragged in.
+        if (!crop) {
+            const m = Math.round(Math.min(frame.w, frame.h) * 0.02);
+            setCrop({ x1: m, y1: m, x2: frame.w - m, y2: frame.h - m });
+        }
+        window.setTimeout(() => editor.current?.fit(), 0);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, crop, frame.w, frame.h, setSelectedId]);
+
+    /** Keeps the part inside the crop: cells whose centre is outside it are deleted (undoable). */
+    const applyCrop = useCallback(() => {
+        if (!cropping) return;
+        const c = crop && (crop.x1 > 1 || crop.y1 > 1 || crop.x2 < frame.w - 1 || crop.y2 < frame.h - 1) ? crop : null;
+        const outside = cellsRef.current.filter((cell) => !inCrop(cell, c));
+        if (outside.length) {
+            snapshot();
+            setCells((cs) => cs.filter((cell) => inCrop(cell, c)));
+        }
+        setCrop(c ? { x1: Math.round(c.x1), y1: Math.round(c.y1), x2: Math.round(c.x2), y2: Math.round(c.y2) } : null);
+        setCropping(null);
+        setDirty(true);
+        touch();
+        if (outside.length) setNotice(`${outside.length} cell${outside.length === 1 ? '' : 's'} outside the crop deleted (⌘Z brings them back).`);
+        window.setTimeout(() => editor.current?.fit(), 0);
+    }, [cropping, crop, frame.w, frame.h, snapshot, touch]);
+
+    const cancelCrop = useCallback(() => {
+        if (!cropping) return;
+        setCrop(cropping.before);
+        setCropping(null);
+        window.setTimeout(() => editor.current?.fit(), 0);
+    }, [cropping]);
+
+    /** Back to the whole photo. Cells deleted by the crop stay deleted (undo brings them back). */
+    const clearCrop = useCallback(() => {
+        setCrop(null);
+        setCropping(null);
+        setDirty(true);
+        touch();
+        window.setTimeout(() => editor.current?.fit(), 0);
+    }, [touch]);
 
     const addCell = useCallback(
         (box: Box, from?: Partial<LabelCell>, read = true) => {
@@ -753,8 +827,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
 
     // ---- saving ----
     const save = useCallback(async () => {
-        if (!page || saving) return;
-        const blank = ordered.find((c) => c.pattern === 0);
+        if (!page || saving || cropping) return;
+        const blank = ordered.find((c) => c.pattern === 0 && inCrop(c, crop));
         if (blank) {
             setSelectedId(blank.id);
             editor.current?.reveal(blank);
@@ -765,11 +839,13 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         setSaving(true);
         try {
             const initial = initialCells.current.map((c) => turnBox(c, initialRotation.current, rotation, page.width, page.height));
+            const kept = cells.filter((c) => inCrop(c, crop));
             const result = await send<{ next_id: number | null; stats: Stats }>(pageUrl(page.id), 'PUT', {
-                cells: cells.map((c) => [c.x1, c.y1, c.x2, c.y2, c.pattern]),
-                edits: editStats(initial, cells),
+                cells: kept.map((c) => [c.x1, c.y1, c.x2, c.y2, c.pattern]),
+                edits: editStats(initial, kept),
                 tags,
                 rotation,
+                crop: crop ? [crop.x1, crop.y1, crop.x2, crop.y2] : null,
                 seconds: Math.round(active.current.seconds),
             });
             clearDraft(page.id);
@@ -788,7 +864,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             setSaving(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, cells, ordered, saving, touch, tags, rotation, tuning, leaveTuning]);
+    }, [page, cells, ordered, saving, touch, tags, rotation, crop, tuning, leaveTuning]);
 
     const skip = async (reason: string) => {
         if (!page) return;
@@ -835,6 +911,22 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             touch();
             const mod = e.metaKey || e.ctrlKey;
             const key = e.key.toLowerCase();
+            if (cropping) {
+                // While cropping only the crop's own keys and the view work.
+                if (e.key === 'Enter' || (key === 'x' && !mod)) {
+                    e.preventDefault();
+                    applyCrop();
+                } else if (e.key === 'Escape') {
+                    cancelCrop();
+                } else if (key === 'f') {
+                    editor.current?.fit();
+                } else if (e.key === '+' || e.key === '=') {
+                    editor.current?.zoomBy(1.25);
+                } else if (e.key === '-') {
+                    editor.current?.zoomBy(0.8);
+                }
+                return;
+            }
             if (mod && key === 'z') {
                 e.preventDefault();
                 if (e.shiftKey) redoLast();
@@ -872,6 +964,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                 addNext();
             } else if (key === 'r') {
                 rotate();
+            } else if (key === 'x') {
+                startCrop();
             } else if (key === 'm') {
                 void rereadPage();
             } else if (key === 'n') {
@@ -914,7 +1008,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [selected, group, rejectUnder, toggleDot, step, remove, snapshot, update, updateGroup, addAt, acceptAll, readDots, save, undoLast, redoLast, touch, toggleTag, tagNames, confirm, addNext, rotate, rereadPage, setSelectedId]);
+    }, [selected, group, rejectUnder, toggleDot, step, remove, snapshot, update, updateGroup, addAt, acceptAll, readDots, save, undoLast, redoLast, touch, toggleTag, tagNames, confirm, addNext, rotate, rereadPage, setSelectedId, cropping, startCrop, applyCrop, cancelCrop]);
 
     useEffect(() => {
         const warn = (e: BeforeUnloadEvent) => {
@@ -999,6 +1093,14 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                         </Badge>
                     )}
                     {rotation !== 0 && <Badge variant="outline">Turned {rotation}°</Badge>}
+                    {crop && !cropping && (
+                        <Badge
+                            variant="outline"
+                            title={`Cropped to ${Math.round(crop.x2 - crop.x1)} × ${Math.round(crop.y2 - crop.y1)} px: only the part inside is saved and exported for training (X changes it)`}
+                        >
+                            Cropped
+                        </Badge>
+                    )}
                     {page.status !== 'todo' && (
                         <Badge variant="outline">
                             {page.status === 'done' ? `Labeled${page.labeled_by ? ` by ${page.labeled_by}` : ''}` : `Skipped: ${SKIP_LABELS[page.skip_reason ?? ''] ?? page.skip_reason}`}
@@ -1063,6 +1165,9 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                                 onCreate={(box) => addCell(box)}
                                 onCreateAt={(x, y) => void addAt(x, y)}
                                 onAccept={accept}
+                                crop={crop}
+                                cropping={cropping !== null}
+                                onCrop={setCrop}
                             />
                         )}
                         {(loading || error) && (
@@ -1077,8 +1182,18 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                             <Button variant="ghost" size="icon-sm" title="Redo (⇧⌘Z)" onClick={redoLast}>
                                 <Redo2 />
                             </Button>
-                            <Button variant="ghost" size="icon-sm" title="Turn the photo clockwise (R)" onClick={rotate} disabled={!page}>
+                            <Button variant="ghost" size="icon-sm" title="Turn the photo clockwise (R)" onClick={rotate} disabled={!page || cropping !== null}>
                                 <RotateCw />
+                            </Button>
+                            <Button
+                                variant={cropping ? 'secondary' : 'ghost'}
+                                size="icon-sm"
+                                title="Crop off the background around the sheet (X)"
+                                aria-pressed={cropping !== null}
+                                onClick={cropping ? applyCrop : startCrop}
+                                disabled={!page}
+                            >
+                                <Crop />
                             </Button>
                             {detectorUrl && classifierUrl && (
                                 <Button
@@ -1117,6 +1232,23 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                                 <Keyboard />
                             </Button>
                         </div>
+                        {cropping && (
+                            <div className="absolute top-3 left-3 flex items-center gap-2 rounded-lg border bg-background/95 py-1 pr-1 pl-3 text-xs shadow-md backdrop-blur">
+                                <span className="text-muted-foreground">Drag the edges in to cut off the background. Cells outside are deleted.</span>
+                                <Button size="xs" onClick={applyCrop}>
+                                    <Check />
+                                    Crop (Enter)
+                                </Button>
+                                {cropping.before && (
+                                    <Button variant="ghost" size="xs" onClick={clearCrop}>
+                                        Whole photo
+                                    </Button>
+                                )}
+                                <Button variant="ghost" size="xs" onClick={cancelCrop}>
+                                    Cancel (Esc)
+                                </Button>
+                            </div>
+                        )}
                         {notice && (
                             <div className="absolute top-3 left-1/2 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm shadow-md">
                                 {notice}

@@ -45,15 +45,49 @@ interface EditorProps {
     onCreate: (box: Box) => void;
     onCreateAt: (x: number, y: number) => void;
     onAccept: (index: number) => void;
+    /** The part of the photo kept: outside it is background, drawn dimmed. Null = all of it. */
+    crop: Box | null;
+    /** Crop mode: dragging sets the crop (edges, corners, the whole box, or a new one) instead of editing cells. */
+    cropping: boolean;
+    onCrop: (box: Box) => void;
 }
 
 type Drag =
     | { kind: 'pan'; sx: number; sy: number; tx: number; ty: number }
     | { kind: 'move'; px: number; py: number; boxes: { id: number; box: Box }[]; started: boolean }
     | { kind: 'resize'; corner: number; px: number; py: number; boxes: { id: number; box: Box }[]; started: boolean }
-    | { kind: 'draw'; px: number; py: number; x: number; y: number; marquee: boolean };
+    | { kind: 'draw'; px: number; py: number; x: number; y: number; marquee: boolean }
+    /** Edges of the crop being dragged (all four: the whole box), from where it was. */
+    | { kind: 'crop'; px: number; py: number; box: Box; l: boolean; t: boolean; r: boolean; b: boolean };
 
 const HANDLE = 7; // screen px
+/** How near an edge of the crop grabs it, in screen px. */
+const CROP_GRAB = 10;
+/** The smallest crop, in photo px. */
+const CROP_MIN = 20;
+
+/** Which edges of the crop are under the point: all four inside it, none outside. */
+function cropEdges(c: Box, x: number, y: number, tol: number) {
+    const inY = y >= c.y1 - tol && y <= c.y2 + tol;
+    const inX = x >= c.x1 - tol && x <= c.x2 + tol;
+    const e = {
+        l: inY && Math.abs(x - c.x1) <= tol,
+        r: inY && Math.abs(x - c.x2) <= tol,
+        t: inX && Math.abs(y - c.y1) <= tol,
+        b: inX && Math.abs(y - c.y2) <= tol,
+    };
+    if (e.l || e.r || e.t || e.b) return e;
+    if (x > c.x1 && x < c.x2 && y > c.y1 && y < c.y2) return { l: true, r: true, t: true, b: true };
+    return null;
+}
+
+function cropCursor(e: { l: boolean; t: boolean; r: boolean; b: boolean } | null): string {
+    if (!e) return 'crosshair';
+    if (e.l && e.r && e.t && e.b) return 'move';
+    if ((e.l && e.t) || (e.r && e.b)) return 'nwse-resize';
+    if ((e.r && e.t) || (e.l && e.b)) return 'nesw-resize';
+    return e.l || e.r ? 'ew-resize' : 'ns-resize';
+}
 
 /**
  * The photo with its cells over it, zoomable and pannable. Boxes, dots and
@@ -61,7 +95,7 @@ const HANDLE = 7; // screen px
  * pointer only needs one transform back to photo coordinates.
  */
 export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(props, ref) {
-    const { photoUrl, width, height, cells, suggestions, selectedId, selectedIds, showBoxes, showDots } = props;
+    const { photoUrl, width, height, cells, suggestions, selectedId, selectedIds, showBoxes, showDots, crop, cropping } = props;
     const wrap = useRef<HTMLDivElement>(null);
     const [view, setView] = useState({ scale: 1, tx: 0, ty: 0 });
     const viewRef = useRef(view);
@@ -74,15 +108,19 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     const space = useRef(false);
     const [panning, setPanning] = useState(false);
     const [failed, setFailed] = useState(false);
+    const [cursor, setCursor] = useState('crosshair');
     const latest = useRef(props);
     latest.current = props;
 
+    // Fits the kept part when the page is cropped (the whole photo while cropping).
     const fit = useCallback(() => {
         const el = wrap.current;
         if (!el || !width || !height) return;
+        const { crop: c, cropping: editing } = latest.current;
+        const b = c && !editing ? c : { x1: 0, y1: 0, x2: width, y2: height };
         const pad = 16;
-        const scale = Math.min((el.clientWidth - pad * 2) / width, (el.clientHeight - pad * 2) / height);
-        setView({ scale, tx: (el.clientWidth - width * scale) / 2, ty: (el.clientHeight - height * scale) / 2 });
+        const scale = Math.min((el.clientWidth - pad * 2) / (b.x2 - b.x1), (el.clientHeight - pad * 2) / (b.y2 - b.y1));
+        setView({ scale, tx: (el.clientWidth - (b.x2 - b.x1) * scale) / 2 - b.x1 * scale, ty: (el.clientHeight - (b.y2 - b.y1) * scale) / 2 - b.y1 * scale });
     }, [width, height]);
 
     useLayoutEffect(() => {
@@ -201,6 +239,15 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         }
         if (e.button !== 0) return;
         const { x, y } = toPhoto(e);
+        if (cropping) {
+            const c = crop ?? { x1: 0, y1: 0, x2: width, y2: height };
+            const edges = cropEdges(c, x, y, CROP_GRAB / v.scale);
+            // Outside the crop: start a new one from here.
+            drag.current = edges
+                ? { kind: 'crop', px: x, py: y, box: c, ...edges }
+                : { kind: 'crop', px: x, py: y, box: { x1: x, y1: y, x2: x, y2: y }, l: false, t: false, r: true, b: true };
+            return;
+        }
         const tol = HANDLE / v.scale;
         const sel = cells.find((c) => c.id === selectedId);
         const group = cells.filter((c) => selectedIds.has(c.id));
@@ -271,8 +318,38 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         const pt = toPhoto(e);
         mouse.current = pt.x >= 0 && pt.y >= 0 && pt.x <= width && pt.y <= height ? pt : null;
         const d = drag.current;
+        if (cropping && !d) {
+            const c = crop ?? { x1: 0, y1: 0, x2: width, y2: height };
+            setCursor(cropCursor(cropEdges(c, pt.x, pt.y, CROP_GRAB / viewRef.current.scale)));
+        }
         if (!d) return;
         const p = latest.current;
+        if (d.kind === 'crop') {
+            const dx = pt.x - d.px;
+            const dy = pt.y - d.py;
+            const b = d.box;
+            let next: Box;
+            if (d.l && d.r && d.t && d.b) {
+                // Moving the whole crop: it stays its size and on the photo.
+                const mx = Math.min(Math.max(dx, -b.x1), width - b.x2);
+                const my = Math.min(Math.max(dy, -b.y1), height - b.y2);
+                next = { x1: b.x1 + mx, y1: b.y1 + my, x2: b.x2 + mx, y2: b.y2 + my };
+            } else {
+                const clampX = (v: number) => Math.min(Math.max(v, 0), width);
+                const clampY = (v: number) => Math.min(Math.max(v, 0), height);
+                next = {
+                    x1: d.l ? Math.min(clampX(b.x1 + dx), b.x2 - CROP_MIN) : b.x1,
+                    x2: d.r ? Math.max(clampX(b.x2 + dx), b.x1 + CROP_MIN) : b.x2,
+                    y1: d.t ? Math.min(clampY(b.y1 + dy), b.y2 - CROP_MIN) : b.y1,
+                    y2: d.b ? Math.max(clampY(b.y2 + dy), b.y1 + CROP_MIN) : b.y2,
+                };
+                // A new crop dragged up or left of where it started.
+                if (b.x1 === b.x2 && dx < 0) next = { ...next, x1: clampX(b.x1 + dx), x2: b.x1 };
+                if (b.y1 === b.y2 && dy < 0) next = { ...next, y1: clampY(b.y1 + dy), y2: b.y1 };
+            }
+            p.onCrop(next);
+            return;
+        }
         if (d.kind === 'pan') {
             setView((v) => ({ ...v, tx: d.tx + e.clientX - d.sx, ty: d.ty + e.clientY - d.sy }));
         } else if (d.kind === 'move') {
@@ -329,7 +406,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     };
 
     const onDoubleClick = (e: React.MouseEvent) => {
-        if (e.shiftKey) return;
+        if (e.shiftKey || cropping) return;
         const { x, y } = toPhoto(e);
         if (!hitCell(x, y)) latest.current.onCreateAt(x, y);
     };
@@ -341,7 +418,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         <div
             ref={wrap}
             className="relative h-full w-full touch-none overflow-hidden bg-neutral-900 select-none"
-            style={{ cursor: panning ? 'grabbing' : 'crosshair' }}
+            style={{ cursor: panning ? 'grabbing' : cropping ? cursor : 'crosshair' }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -434,6 +511,43 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
                                 strokeWidth={stroke}
                                 strokeDasharray={marquee ? `${4 / s} ${3 / s}` : undefined}
                             />
+                        )}
+                    </svg>
+                )}
+                {(crop || cropping) && (
+                    <svg className="pointer-events-none absolute inset-0 size-full overflow-visible" viewBox={`0 0 ${width} ${height}`} aria-hidden>
+                        {crop && (
+                            <path
+                                d={`M0 0H${width}V${height}H0Z M${crop.x1} ${crop.y1}V${crop.y2}H${crop.x2}V${crop.y1}Z`}
+                                fillRule="evenodd"
+                                fill="black"
+                                fillOpacity={cropping ? 0.55 : 0.7}
+                            />
+                        )}
+                        {cropping && crop && (
+                            <>
+                                <rect x={crop.x1} y={crop.y1} width={crop.x2 - crop.x1} height={crop.y2 - crop.y1} fill="none" stroke="white" strokeWidth={stroke * 1.4} />
+                                {[1, 2].map((k) => (
+                                    <g key={k} stroke="white" strokeOpacity={0.4} strokeWidth={stroke * 0.7}>
+                                        <line x1={crop.x1 + ((crop.x2 - crop.x1) * k) / 3} x2={crop.x1 + ((crop.x2 - crop.x1) * k) / 3} y1={crop.y1} y2={crop.y2} />
+                                        <line y1={crop.y1 + ((crop.y2 - crop.y1) * k) / 3} y2={crop.y1 + ((crop.y2 - crop.y1) * k) / 3} x1={crop.x1} x2={crop.x2} />
+                                    </g>
+                                ))}
+                                {[
+                                    [crop.x1, crop.y1, 1, 1],
+                                    [crop.x2, crop.y1, -1, 1],
+                                    [crop.x2, crop.y2, -1, -1],
+                                    [crop.x1, crop.y2, 1, -1],
+                                ].map(([hx, hy, sx, sy], i) => (
+                                    <path
+                                        key={i}
+                                        d={`M${hx} ${hy + (sy * 18) / s}V${hy}H${hx + (sx * 18) / s}`}
+                                        fill="none"
+                                        stroke="white"
+                                        strokeWidth={4 / s}
+                                    />
+                                ))}
+                            </>
                         )}
                     </svg>
                 )}
