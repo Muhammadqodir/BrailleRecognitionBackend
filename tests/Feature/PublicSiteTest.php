@@ -40,6 +40,7 @@ class PublicSiteTest extends TestCase
             ->assertHeader('Content-Type', 'application/xml; charset=utf-8')
             ->getContent();
 
+        $this->assertStringStartsWith('<?xml version="1.0" encoding="UTF-8"?>', $xml);
         $this->assertNotFalse(simplexml_load_string($xml));
         foreach (array_keys(Site::locales()) as $locale) {
             $this->assertStringContainsString('<loc>'.Site::url('translator', $locale).'</loc>', $xml);
