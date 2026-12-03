@@ -1,35 +1,7 @@
-{{-- Landing page (rebuilt 2026-12): standalone, does not use layouts.base. Design source: BrailleRecognitionFlutter/smm/landing/final.html; media in public/landing. --}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-@php
-    $seoTitle = 'Braille Translator & Scanner – Braille to Text App';
-    $seoDescription = 'Take a photo of braille and read it as text in seconds. Braille translator app for iPhone and Android: 16 braille codes in 14 languages, detected automatically.';
-    // Canonical host is fixed so http://, www. or IP visits never compete with the real URL.
-    $seoUrl = 'https://braillerecognition.alfocus.uz/';
-    $seoImage = 'https://braillerecognition.alfocus.uz/images/banner_2.png';
-@endphp
-<title>{{ $seoTitle }}</title>
-<meta name="description" content="{{ $seoDescription }}">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="{{ $seoUrl }}">
-<meta name="theme-color" content="#009AD1">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Braille Recognition">
-<meta property="og:locale" content="en_US">
-<meta property="og:url" content="{{ $seoUrl }}">
-<meta property="og:title" content="{{ $seoTitle }}">
-<meta property="og:description" content="{{ $seoDescription }}">
-<meta property="og:image" content="{{ $seoImage }}">
-<meta property="og:image:alt" content="Braille Translator & Scanner app turning a photo of braille into text">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{{ $seoTitle }}">
-<meta name="twitter:description" content="{{ $seoDescription }}">
-<meta name="twitter:image" content="{{ $seoImage }}">
-<link rel="icon" href="/landing/icon.png">
-<link rel="apple-touch-icon" href="/landing/icon.png">
+{{-- Landing page (rebuilt 2026-12). Head, nav, footer and the shared styles are in layouts/site. Design source: BrailleRecognitionFlutter/smm/landing/final.html; media in public/landing. --}}
+@extends('layouts.site')
+
+@section('jsonld')
 {{-- Structured data. The FAQ answers mirror the FAQ section on the page. --}}
 <script type="application/ld+json">
 {!! json_encode([
@@ -73,94 +45,16 @@
     ],
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
-<script>
-// Saved theme first, so the page never flashes the wrong one.
-try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
-</script>
+@endsection
+
+@section('head')
 <style>
-/* Colours follow the app's own theme (themes.dart): light and dark. */
-:root{
-  --bg:#fff; --alt:#F3F7FA; --surface:#fff; --ink:#0B1B2B; --muted:#55687A; --line:#E3EAF0;
-  --brand:#009AD1; --brand-ink:#0079A6; --brand-soft:#E5F5FB;
-  --grad:linear-gradient(90deg,#95DBF6 0%,#11B1EE 66%,#11B1EE 100%);
-  --btn-shadow:0 4px 20px 1px rgba(0,154,209,.4);
-  --card-shadow:0 4px 20px 1px rgba(158,158,158,.15);
-  --card-line:transparent;
-  --nav:rgba(255,255,255,.82); --screen:#f4f6f8;
-  --r-lg:32px; --r-md:24px; --max:1160px;
-  color-scheme:light;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#111418; --alt:#0C0F12; --surface:#1B1F24; --ink:#E8EAED; --muted:#A3AAB2; --line:#2A3037;
-    --brand:#1FA7DB; --brand-ink:#8BD8F5; --brand-soft:#16323F;
-    --grad:linear-gradient(90deg,#1592C8 0%,#0A6C9C 66%,#0A6C9C 100%);
-    --btn-shadow:0 4px 20px 1px rgba(21,146,200,.35);
-    --card-shadow:0 4px 20px 1px rgba(0,0,0,.3);
-    --card-line:rgba(255,255,255,.05);
-    --nav:rgba(17,20,24,.8); --screen:#1B1F24;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#111418; --alt:#0C0F12; --surface:#1B1F24; --ink:#E8EAED; --muted:#A3AAB2; --line:#2A3037;
-  --brand:#1FA7DB; --brand-ink:#8BD8F5; --brand-soft:#16323F;
-  --grad:linear-gradient(90deg,#1592C8 0%,#0A6C9C 66%,#0A6C9C 100%);
-  --btn-shadow:0 4px 20px 1px rgba(21,146,200,.35);
-  --card-shadow:0 4px 20px 1px rgba(0,0,0,.3);
-  --card-line:rgba(255,255,255,.05);
-  --nav:rgba(17,20,24,.8); --screen:#1B1F24;
-  color-scheme:dark;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:17px;transition:background .3s,color .3s}
-img,video{display:block;max-width:100%}
-a{color:inherit;text-decoration:none}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
-h1,h2,h3{letter-spacing:-.025em;line-height:1.08}
-h2{font-size:clamp(32px,4.6vw,52px);font-weight:800}
-h3{font-size:22px;font-weight:700;letter-spacing:-.015em}
-.lead{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:620px}
-.eyebrow{font-size:14px;font-weight:600;color:var(--brand-ink);letter-spacing:.02em;margin-bottom:14px}
-.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
-section{padding:110px 0}
-.alt{background:var(--alt)}
-
-/* the app's card: white, round, soft grey shadow, no border */
-.card,.tip,.post,.fc,.faq details{background:var(--surface);border-radius:var(--r-md);box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line)}
-
-/* the app's primary button: brand gradient, held at its strong end, blue glow */
-.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 24px;border-radius:24px;font-family:Poppins,Inter,sans-serif;font-weight:700;font-size:15px;color:#fff;background:var(--grad);box-shadow:var(--btn-shadow);transition:transform .15s,opacity .15s,filter .2s}
-.btn:hover{filter:brightness(1.05)}
-.btn:active{transform:scale(.95);opacity:.85}
-
-/* nav */
-.nav{position:sticky;top:0;z-index:50;background:var(--nav);backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
-.nav .wrap{display:flex;align-items:center;height:64px;gap:28px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em}
-.brand img{width:32px;height:32px;border-radius:8px}
-.nav-links{display:flex;gap:26px;margin-left:auto;font-size:15px;color:var(--muted)}
-.nav-links a:hover{color:var(--ink)}
-.theme{flex:none;width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;background:var(--alt);color:var(--ink);transition:background .2s}
-.theme:hover{background:var(--line)}
-.theme svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.theme .sun{display:none}
-html[data-dark] .theme .sun{display:block}
-html[data-dark] .theme .moon{display:none}
-.nav .theme{margin-left:-10px}
-@media(max-width:860px){.nav-links{display:none}.nav .theme{margin-left:auto}.nav .wrap{gap:12px}}
-@media(max-width:480px){.brand span{display:none}}
-
 /* store badges */
 .stores{display:flex;gap:12px;flex-wrap:wrap}
 .center .stores{justify-content:center}
 .store{display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 20px 0 16px;border-radius:14px;background:#000;color:#fff;transition:transform .2s;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .store:hover{transform:translateY(-2px)}
-html[data-dark] .store{background:#fff;color:#000;box-shadow:none}
+@media(prefers-color-scheme:dark){.store{background:#fff;color:#000;box-shadow:none}}
 .store svg{width:26px;height:26px;fill:currentColor;flex:none}
 .store small{display:block;font-size:11px;opacity:.8;line-height:1.1}
 .store b{display:block;font-size:19px;font-weight:600;line-height:1.15;letter-spacing:-.01em}
@@ -171,7 +65,7 @@ html[data-dark] .store{background:#fff;color:#000;box-shadow:none}
 .phone video,.phone img{position:absolute;left:3.258%;top:1.554%;width:93.484%;height:96.892%;object-fit:cover;background:var(--screen);
   -webkit-mask:url(/landing/phone_mask.png) 0 0/100% 100% no-repeat;mask:url(/landing/phone_mask.png) 0 0/100% 100% no-repeat}
 .phone:after{content:"";position:absolute;inset:0;background:url(/landing/phone_frame.png) 0 0/100% 100% no-repeat;pointer-events:none}
-html[data-dark] .phone:before{box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.06)}
+@media(prefers-color-scheme:dark){.phone:before{box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.06)}}
 
 /* hero */
 .hero{padding:76px 0 0;overflow:hidden;background:linear-gradient(180deg,var(--bg) 0%,var(--bg) 55%,var(--alt) 100%)}
@@ -200,8 +94,8 @@ html[data-dark] .phone:before{box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 
 .logos .row{display:flex;justify-content:center;align-items:center;gap:52px;flex-wrap:wrap}
 .logos img{height:34px;width:auto;filter:grayscale(1);opacity:.6;transition:.25s}
 .logos a:hover img{filter:none;opacity:1}
-html[data-dark] .logos img{filter:brightness(0) invert(1);opacity:.5}
-html[data-dark] .logos a:hover img{opacity:.9}
+@media(prefers-color-scheme:dark){.logos img{filter:brightness(0) invert(1);opacity:.5}}
+@media(prefers-color-scheme:dark){.logos a:hover img{opacity:.9}}
 
 /* steps */
 .how{display:grid;grid-template-columns:1fr 380px;gap:80px;align-items:center;margin-top:60px}
@@ -304,6 +198,7 @@ html[data-dark] .logos a:hover img{opacity:.9}
 
 /* get the app: C's camera card, in its own section */
 .get{padding:110px 0}
+@media(max-width:600px){.get{padding:76px 0}}
 .cta{position:relative;border-radius:36px;padding:80px 70px;background:radial-gradient(120% 140% at 85% 0%,rgba(17,177,238,.32),transparent 55%),#1B1F24;color:#E8EAED;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 40px 80px -40px rgba(11,27,43,.55);display:grid;grid-template-columns:1fr auto;gap:60px;align-items:center}
 .cta .icon{width:72px;height:72px;border-radius:18px;margin-bottom:26px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .cta h2{margin-bottom:16px;color:#fff}
@@ -315,44 +210,16 @@ html[data-dark] .logos a:hover img{opacity:.9}
 .qr img{width:168px;height:168px;margin-bottom:8px}
 @media(max-width:860px){.cta{grid-template-columns:1fr;padding:46px 26px}.qr{display:none}}
 
-/* footer: light or dark with the page, a faint pattern of real braille behind it */
-footer{position:relative;overflow:hidden;background:var(--alt);border-top:1px solid var(--line);padding:56px 0 64px;font-size:15px;color:var(--muted)}
-footer .pat{position:absolute;inset:0;pointer-events:none;color:var(--ink);opacity:.06;font-size:22px;line-height:1.75;padding:14px 20px;overflow:hidden;word-break:break-all;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 60%);mask-image:linear-gradient(180deg,transparent 0%,#000 60%)}
-html[data-dark] footer .pat{opacity:.08}
-footer .wrap{position:relative}
-footer .row{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap;align-items:center}
-footer nav{display:flex;gap:24px;flex-wrap:wrap}
-footer nav a:hover{color:var(--ink)}
-footer .copy{margin-top:26px;font-size:13px}
-.cell{height:1em;width:.667em;margin-right:.28em;fill:currentColor;display:inline-block;vertical-align:top}
-.cell .o{opacity:.2}
-@media(max-width:600px){section,.get{padding:76px 0}.wrap{padding:0 16px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style>
-</head>
-<body>
+@endsection
 
+@section('content')
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="tBeam" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#FFD66B" stop-opacity=".45"/><stop offset="1" stop-color="#FFD66B" stop-opacity="0"/></linearGradient>
   <radialGradient id="tGlow"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#FFE08A" stop-opacity="0"/></radialGradient>
   <linearGradient id="appG" gradientUnits="userSpaceOnUse" x1="22" y1="16" x2="1" y2="13"><stop offset="0" stop-color="#0AB0EF"/><stop offset=".45" stop-color="#4AB7E0"/><stop offset=".88" stop-color="#B3EAFF"/></linearGradient>
   <filter id="tSoft"><feGaussianBlur stdDeviation="3"/></filter><filter id="tBlur"><feGaussianBlur stdDeviation="1.8"/></filter>
 </defs></svg>
-
-<header class="nav">
-  <div class="wrap">
-    <a class="brand" href="/"><img src="/landing/icon.png" alt=""><span>Braille Translator</span></a>
-    <nav class="nav-links">
-      <a href="#how">How it works</a><a href="#features">Features</a><a href="#languages">Languages</a><a href="#faq">FAQ</a><a href="https://buymeacoffee.com/braillerecognition">Donate</a><a href="mailto:mqodir777@gmail.com">Contact</a>
-    </nav>
-    <button class="theme" id="theme" aria-label="Switch light or dark mode">
-      <svg class="moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    </button>
-    <a class="btn" href="https://onelink.to/vjyqau" target="_blank">Get the app</a>
-  </div>
-</header>
 
 <section class="hero center">
   <div class="wrap">
@@ -525,38 +392,10 @@ footer .copy{margin-top:26px;font-size:13px}
   </div>
 </section>
 
-<footer>
-  <div class="pat" aria-hidden="true"></div>
-  <div class="wrap">
-    <div class="row">
-      <a class="brand" href="/"><img src="/landing/icon.png" alt="">Braille Translator &amp; Scanner</a>
-      <nav><a href="https://buymeacoffee.com/braillerecognition">Donate</a><a href="mailto:mqodir777@gmail.com">Contact us</a><a href="/privacy-policy">Privacy policy</a><a href="/terms-of-use">Terms of use</a><a href="/remove-profile">Delete account</a></nav>
-    </div>
-    <div class="copy">© 2026 <a href="https://alfocus.uz" target="_blank">AL-FOCUS TECH LLC</a>. All rights reserved.</div>
-  </div>
-</footer>
+@endsection
 
+@section('scripts')
 <script>
-// Light / dark: follows the phone or computer, and the moon/sun button overrides it.
-const root = document.documentElement, mq = matchMedia('(prefers-color-scheme: dark)');
-const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : mq.matches;
-const paint = () => { root.toggleAttribute('data-dark', isDark()); document.querySelector('meta[name=theme-color]').content = isDark() ? '#111418' : '#009AD1'; };
-paint(); mq.addEventListener('change', paint);
-document.getElementById('theme').onclick = () => {
-  root.dataset.theme = isDark() ? 'light' : 'dark'; paint();
-  try { localStorage.setItem('theme', root.dataset.theme); } catch (e) {}
-};
-
-// Braille drawn as real dot cells (unicode braille renders faint and tiny).
-const POS = [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]];
-const cells = s => [...s].map(ch => { const b = ch.codePointAt(0) - 0x2800; if (b < 0 || b > 63) return ch;
-  const dots = POS.map(([x,y],i) => `<circle cx="${3+x*6}" cy="${3+y*6}" r="2.1" ${b>>i&1 ? '' : 'class="o"'}/>`).join('');
-  return `<svg class="cell" viewBox="0 0 12 18" aria-hidden="true">${b ? dots : ""}</svg>`; }).join('');
-// The faint pattern behind the footer is real braille: the page's own line, over and over.
-const ABC = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
-const line = 'point your phone at braille read it as text ';
-document.querySelector('.pat').innerHTML = cells([...line.repeat(12)].map(c => c === ' ' ? '\u2800' : ABC[c.charCodeAt(0) - 97]).join(''));
-
 // Videos load and play only while on screen.
 const io = new IntersectionObserver(es => es.forEach(e => {
   const v = e.target;
@@ -576,5 +415,4 @@ sv.addEventListener('ended',()=>go((cur+1)%steps.length));
 // Demo: poster button starts the video with sound.
 document.getElementById('demoPlay').onclick = e => { e.currentTarget.remove(); document.getElementById('demo').play(); };
 </script>
-</body>
-</html>
+@endsection

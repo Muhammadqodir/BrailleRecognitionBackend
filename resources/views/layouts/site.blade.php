@@ -1,0 +1,193 @@
+{{--
+    The public site's one layout: home, Privacy, Terms, Delete account and the error pages.
+    Design source: BrailleRecognitionFlutter/smm/landing/final.html. Colours follow the app's
+    theme (themes.dart) and switch light/dark with the visitor's system setting; there is no
+    switch on the page. Pages add their own CSS with @section('head') and scripts with
+    @section('scripts').
+--}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+@php
+    $seoTitle = trim($__env->yieldContent('title')) ?: 'Braille Translator & Scanner – Braille to Text App';
+    $seoDescription = trim($__env->yieldContent('description')) ?: 'Take a photo of braille and read it as text in seconds. Braille translator app for iPhone and Android: 16 braille codes in 14 languages, detected automatically.';
+    // Canonical host is fixed so http://, www. or IP visits never compete with the real URL.
+    $seoUrl = 'https://braillerecognition.alfocus.uz' . (request()->path() === '/' ? '/' : '/' . request()->path());
+    $seoImage = 'https://braillerecognition.alfocus.uz/images/banner_2.png';
+@endphp
+<title>{{ $seoTitle }}</title>
+<meta name="description" content="{{ $seoDescription }}">
+<meta name="robots" content="@yield('robots', 'index, follow, max-image-preview:large')">
+<link rel="canonical" href="{{ $seoUrl }}">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Braille Recognition">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="{{ $seoUrl }}">
+<meta property="og:title" content="{{ $seoTitle }}">
+<meta property="og:description" content="{{ $seoDescription }}">
+<meta property="og:image" content="{{ $seoImage }}">
+<meta property="og:image:alt" content="Braille Translator & Scanner app turning a photo of braille into text">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ $seoTitle }}">
+<meta name="twitter:description" content="{{ $seoDescription }}">
+<meta name="twitter:image" content="{{ $seoImage }}">
+<link rel="icon" href="/landing/icon.png">
+<link rel="apple-touch-icon" href="/landing/icon.png">
+@yield('jsonld')
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Colours follow the app's own theme (themes.dart), light or dark with the system. */
+:root{
+  --bg:#fff; --alt:#F3F7FA; --surface:#fff; --ink:#0B1B2B; --muted:#55687A; --line:#E3EAF0;
+  --brand:#009AD1; --brand-ink:#0079A6; --brand-soft:#E5F5FB;
+  --grad:linear-gradient(90deg,#95DBF6 0%,#11B1EE 66%,#11B1EE 100%);
+  --btn-shadow:0 4px 20px 1px rgba(0,154,209,.4);
+  --card-shadow:0 4px 20px 1px rgba(158,158,158,.15);
+  --card-line:transparent;
+  --nav:rgba(255,255,255,.82); --screen:#f4f6f8;
+  --field:#fff;
+  --ok-bg:#E6F6EC; --ok-ink:#17663A; --bad-bg:#FDECEC; --bad-ink:#A12626; --warn-bg:#FFF5DC; --warn-ink:#7A5200;
+  --r-lg:32px; --r-md:24px; --max:1160px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#111418; --alt:#0C0F12; --surface:#1B1F24; --ink:#E8EAED; --muted:#A3AAB2; --line:#2A3037;
+    --brand:#1FA7DB; --brand-ink:#8BD8F5; --brand-soft:#16323F;
+    --grad:linear-gradient(90deg,#1592C8 0%,#0A6C9C 66%,#0A6C9C 100%);
+    --btn-shadow:0 4px 20px 1px rgba(21,146,200,.35);
+    --card-shadow:0 4px 20px 1px rgba(0,0,0,.3);
+    --card-line:rgba(255,255,255,.05);
+    --nav:rgba(17,20,24,.8); --screen:#1B1F24;
+    --field:#14181C;
+    --ok-bg:#13291D; --ok-ink:#7FD8A1; --bad-bg:#2E1718; --bad-ink:#F29B9B; --warn-bg:#2B2413; --warn-ink:#F2C46B;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:17px}
+img,video{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.08}
+h2{font-size:clamp(32px,4.6vw,52px);font-weight:800}
+h3{font-size:22px;font-weight:700;letter-spacing:-.015em}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:620px}
+.eyebrow{font-size:14px;font-weight:600;color:var(--brand-ink);letter-spacing:.02em;margin-bottom:14px}
+.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
+section{padding:110px 0}
+.alt{background:var(--alt)}
+
+/* the app's card: white, round, soft grey shadow, no border */
+.card,.tip,.post,.fc,.faq details{background:var(--surface);border-radius:var(--r-md);box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line)}
+
+/* the app's primary button: brand gradient, held at its strong end, blue glow */
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 24px;border:0;cursor:pointer;border-radius:24px;font-family:Poppins,Inter,sans-serif;font-weight:700;font-size:15px;color:#fff;background:var(--grad);box-shadow:var(--btn-shadow);transition:transform .15s,opacity .15s,filter .2s}
+.btn:hover{filter:brightness(1.05)}
+.btn:active{transform:scale(.95);opacity:.85}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:var(--nav);backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;height:64px;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em}
+.brand img{width:32px;height:32px;border-radius:8px}
+.nav-links{display:flex;gap:26px;margin-left:auto;font-size:15px;color:var(--muted)}
+.nav-links a:hover{color:var(--ink)}
+@media(max-width:860px){.nav-links{display:none}.nav .btn{margin-left:auto}.nav .wrap{gap:12px}}
+@media(max-width:480px){.brand span{display:none}}
+
+/* inner pages (Privacy, Terms, Delete account, errors): a short hero, then one card */
+.page-hero{padding:72px 0 44px;background:radial-gradient(70% 90% at 50% 0%,var(--brand-soft),transparent 70%)}
+.page-hero .icon{width:64px;height:64px;border-radius:16px;margin:0 auto 26px;box-shadow:0 10px 30px rgba(0,154,209,.22)}
+.page-hero h1{font-size:clamp(36px,5.4vw,60px);font-weight:800;letter-spacing:-.035em;margin-bottom:18px}
+.page-hero .chip{display:inline-block;margin-top:24px;padding:7px 14px;border-radius:999px;background:var(--surface);box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line);color:var(--muted);font-size:14px;font-weight:500}
+.page-body{padding:8px 0 110px}
+.page-body .card{max-width:820px;margin:0 auto;padding:56px 60px}
+.page-body .card.narrow{max-width:640px;padding:44px 44px}
+
+/* long text: policy and terms */
+.doc{color:var(--muted);font-size:17px;line-height:1.7}
+.doc h2{font-size:24px;font-weight:700;letter-spacing:-.02em;color:var(--ink);margin:44px 0 14px}
+.doc h2:first-child{margin-top:0}
+.doc p,.doc ul,.doc table{margin-bottom:16px}
+.doc ul{padding-left:22px}
+.doc li{margin-bottom:10px;padding-left:4px}
+.doc li::marker{color:var(--brand)}
+.doc strong{color:var(--ink);font-weight:600}
+.doc a{color:var(--brand-ink);font-weight:500;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px;overflow-wrap:anywhere}
+.doc a:hover{text-decoration-color:currentColor}
+
+/* footer: light or dark with the page, a faint pattern of real braille behind it */
+footer{position:relative;overflow:hidden;background:var(--alt);border-top:1px solid var(--line);padding:56px 0 64px;font-size:15px;color:var(--muted)}
+footer .pat{position:absolute;inset:0;pointer-events:none;color:var(--ink);opacity:.06;font-size:22px;line-height:1.75;padding:14px 20px;overflow:hidden;word-break:break-all;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 60%);mask-image:linear-gradient(180deg,transparent 0%,#000 60%)}
+@media(prefers-color-scheme:dark){footer .pat{opacity:.08}}
+footer .wrap{position:relative}
+footer .row{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap;align-items:center}
+footer nav{display:flex;gap:24px;flex-wrap:wrap}
+footer nav a:hover,footer nav a[aria-current]{color:var(--ink)}
+footer .copy{margin-top:26px;font-size:13px}
+.cell{height:1em;width:.667em;margin-right:.28em;fill:currentColor;display:inline-block;vertical-align:top}
+.cell .o{opacity:.2}
+@media(max-width:600px){
+  section{padding:76px 0}.wrap{padding:0 16px}
+  .page-hero{padding:52px 0 32px}.page-body{padding:0 0 76px}
+  .page-body .card,.page-body .card.narrow{padding:30px 22px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+@yield('head')
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/landing/icon.png" alt=""><span>Braille Translator</span></a>
+    <nav class="nav-links">
+      <a href="/#how">How it works</a><a href="/#features">Features</a><a href="/#languages">Languages</a><a href="/#faq">FAQ</a><a href="mailto:mqodir777@gmail.com">Contact</a>
+    </nav>
+    <a class="btn" href="https://onelink.to/vjyqau" target="_blank">Get the app</a>
+  </div>
+</header>
+
+@yield('content')
+
+<footer>
+  <div class="pat" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="row">
+      <a class="brand" href="/"><img src="/landing/icon.png" alt="">Braille Translator &amp; Scanner</a>
+      <nav>
+        <a href="https://buymeacoffee.com/braillerecognition">Donate</a>
+        <a href="mailto:mqodir777@gmail.com">Contact us</a>
+        <a href="/privacy-policy" @if (request()->is('privacy-policy')) aria-current="page" @endif>Privacy policy</a>
+        <a href="/terms-of-use" @if (request()->is('terms-of-use')) aria-current="page" @endif>Terms of use</a>
+        <a href="/remove-profile" @if (request()->is('remove-profile')) aria-current="page" @endif>Delete account</a>
+      </nav>
+    </div>
+    <div class="copy">© 2026 <a href="https://alfocus.uz" target="_blank">AL-FOCUS TECH LLC</a>. All rights reserved.</div>
+  </div>
+</footer>
+
+<script>
+// Braille drawn as real dot cells (unicode braille renders faint and tiny).
+const POS = [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]];
+const cells = s => [...s].map(ch => { const b = ch.codePointAt(0) - 0x2800; if (b < 0 || b > 63) return ch;
+  const dots = POS.map(([x,y],i) => `<circle cx="${3+x*6}" cy="${3+y*6}" r="2.1" ${b>>i&1 ? '' : 'class="o"'}/>`).join('');
+  return `<svg class="cell" viewBox="0 0 12 18" aria-hidden="true">${b ? dots : ""}</svg>`; }).join('');
+// The faint pattern behind the footer is real braille: the page's own line, over and over.
+const ABC = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵';
+const line = 'point your phone at braille read it as text ';
+document.querySelector('.pat').innerHTML = cells([...line.repeat(12)].map(c => c === ' ' ? '⠀' : ABC[c.charCodeAt(0) - 97]).join(''));
+</script>
+@yield('scripts')
+</body>
+</html>
