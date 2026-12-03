@@ -6,7 +6,7 @@
 {{-- Split so neither Blade nor PHP with short_open_tag (as on the server) reads it as a PHP tag. --}}
 {!! '<'.'?xml version="1.0" encoding="UTF-8"?'.'>' !!}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-@foreach (['home', 'translator'] as $page)
+@foreach (['home', 'translator', 'contact'] as $page)
 @foreach ($locales as $l)
   <url>
     <loc>{{ Site::url($page, $l) }}</loc>

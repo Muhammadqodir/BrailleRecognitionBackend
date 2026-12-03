@@ -13,6 +13,8 @@ export interface AppRoutes {
     subscriptions: string;
     labeling: string;
     dataset: string;
+    stories: string;
+    messages: string;
     datasetTags: string;
     settingsPassword: string;
     settingsPasswordUpdate: string;
@@ -23,6 +25,7 @@ export interface SharedProps {
         user: AuthUser | null;
     };
     routes: AppRoutes;
+    newMessages: number;
     [key: string]: unknown;
 }
 

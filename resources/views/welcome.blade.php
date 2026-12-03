@@ -372,18 +372,30 @@
   </div>
 </section>
 
-<section>
+@php
+    // "Stories and updates": the newest published stories, managed in the dashboard (Stories).
+    $stories = \App\Models\Story::visible()->limit(\App\Http\Controllers\Admin\StoryController::SHOWN)->get();
+@endphp
+@if ($stories->isNotEmpty())
+<section id="news">
   <div class="wrap">
     <div class="eyebrow">{!! __('home.news_eyebrow') !!}</div>
     <h2>{!! __('home.news_h2') !!}</h2>
     <div class="news">
-      <a class="post" href="https://awards.gov.uz/news/22/show" target="_blank"><div class="im plain">President Tech Awards</div><div class="t"><time>{!! __('home.news1_date') !!}</time><h3>{!! __('home.news1') !!}</h3></div></a>
-      <a class="post" href="https://astanahub.com/ru/article/astana-hub-battle-bitva-tekhnologicheskikh-startapov-vpervye-sostoialas-v-almaty" target="_blank"><div class="im" style="background-image:url(https://alfocus.uz/uploads/Astana_Hub_Battle:_bitva_tehnologiceskih_startapov_vpervie_sostoyalasy_v_Almati_cover.png)"></div><div class="t"><time>{!! __('home.news2_date') !!}</time><h3>{!! __('home.news2') !!}</h3></div></a>
-      <a class="post" href="https://alfocus.uz/post/nash-proekt-braille-recognition-byl-vybran-v-final-prestizhnoy-premii-mgovawards" target="_blank"><div class="im" style="background-image:url(https://it-park.uz/storage/images/news/normal/5dtooBZTKzIa3a6rwpbPhB9ln2sRHUUpaajpGpqP.png)"></div><div class="t"><time>{!! __('home.news3_date') !!}</time><h3>{!! __('home.news3') !!}</h3></div></a>
-      <a class="post" href="https://fest.hse.ru/top50" target="_blank"><div class="im" style="background-image:url(https://optim.tildacdn.com/tild6138-3165-4332-a530-663165613138/-/format/webp/-50.jpg)"></div><div class="t"><time>{!! __('home.news4_date') !!}</time><h3>{!! __('home.news4') !!}</h3></div></a>
+      @foreach ($stories as $story)
+        <{{ $story->url ? 'a' : 'div' }} class="post"@if ($story->url) href="{{ $story->url }}" target="_blank" rel="noopener"@endif>
+          @if ($story->image)
+            <div class="im" style="background-image:url('{{ $story->image }}')"></div>
+          @else
+            <div class="im plain">{{ $story->source }}</div>
+          @endif
+          <div class="t"><time datetime="{{ $story->published_on->toDateString() }}">{{ $story->dateIn($loc) }}</time><h3>{{ $story->titleIn($loc) }}</h3></div>
+        </{{ $story->url ? 'a' : 'div' }}>
+      @endforeach
     </div>
   </div>
 </section>
+@endif
 
 <section id="faq" class="alt">
   <div class="wrap center">

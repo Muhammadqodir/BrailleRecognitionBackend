@@ -3,14 +3,17 @@
 namespace Tests\Feature;
 
 use App\Support\Site;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class PublicSiteTest extends TestCase
 {
-    public function test_every_language_has_its_home_page_and_translator(): void
+    use RefreshDatabase; // the home page lists stories from the database
+
+    public function test_every_language_has_its_home_translator_and_contact_pages(): void
     {
         foreach (array_keys(Site::locales()) as $locale) {
-            foreach (['home', 'translator'] as $page) {
+            foreach (['home', 'translator', 'contact'] as $page) {
                 $this->get(Site::path($page, $locale))
                     ->assertOk()
                     ->assertSee('<html lang="'.$locale.'"', false)
@@ -44,6 +47,7 @@ class PublicSiteTest extends TestCase
         $this->assertNotFalse(simplexml_load_string($xml));
         foreach (array_keys(Site::locales()) as $locale) {
             $this->assertStringContainsString('<loc>'.Site::url('translator', $locale).'</loc>', $xml);
+            $this->assertStringContainsString('<loc>'.Site::url('contact', $locale).'</loc>', $xml);
         }
     }
 }

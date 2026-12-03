@@ -4,10 +4,13 @@ use App\Http\Controllers\Admin\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DatasetController;
 use App\Http\Controllers\Admin\LabelingController;
+use App\Http\Controllers\Admin\MessageController;
 use App\Http\Controllers\Admin\Settings\PasswordController;
+use App\Http\Controllers\Admin\StoryController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\TranslationController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ProfileDeletionController;
 use App\Http\Middleware\CanonicalSiteHost;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -20,6 +23,7 @@ use Illuminate\Support\Facades\Route;
 | (braillescanner.com); CanonicalSiteHost forwards its pages from the old
 | address. The home page and the braille translator come in every language of
 | config('site.locales'): English at the root, the rest under /es, /fr, ...
+| The contact page too (/contact, /es/contact, ...).
 */
 Route::middleware(CanonicalSiteHost::class)->group(function () {
     foreach (config('site.locales') as $locale => $cfg) {
@@ -28,6 +32,7 @@ Route::middleware(CanonicalSiteHost::class)->group(function () {
             ->group(function () use ($locale, $cfg) {
                 Route::get('/', fn () => view('welcome'))->name('home.'.$locale);
                 Route::get($cfg['translator'], fn () => view('translator'))->name('translator.'.$locale);
+                Route::get('contact', [ContactController::class, 'show'])->name('contact.'.$locale);
             });
     }
 
@@ -59,6 +64,7 @@ Route::get('/app', function (Request $request) {
 })->name('app.link');
 
 Route::post('/remove-profile', [ProfileDeletionController::class, 'submitRequest'])->name('profile.deletion.submit');
+Route::post('/contact', [ContactController::class, 'send'])->name('contact.send');
 
 /*
 | The admin dashboard. Its path segment comes from config('braille.admin_path')
@@ -98,6 +104,16 @@ Route::prefix(config('braille.admin_path'))
             Route::put('labeling/{labelPage}', [LabelingController::class, 'save'])->name('labeling.save');
             Route::post('labeling/{labelPage}/skip', [LabelingController::class, 'skip'])->name('labeling.skip');
             Route::post('labeling/{labelPage}/read', [LabelingController::class, 'read'])->name('labeling.read');
+
+            // Website: home page stories and contact page messages.
+            Route::get('stories', [StoryController::class, 'index'])->name('stories');
+            Route::post('stories', [StoryController::class, 'store'])->name('stories.store');
+            Route::put('stories/{story}', [StoryController::class, 'update'])->name('stories.update');
+            Route::patch('stories/{story}/publish', [StoryController::class, 'publish'])->name('stories.publish');
+            Route::delete('stories/{story}', [StoryController::class, 'destroy'])->name('stories.destroy');
+            Route::get('messages', [MessageController::class, 'index'])->name('messages');
+            Route::patch('messages/{message}', [MessageController::class, 'update'])->name('messages.update');
+            Route::delete('messages/{message}', [MessageController::class, 'destroy'])->name('messages.destroy');
 
             Route::get('settings/password', [PasswordController::class, 'edit'])->name('settings.password');
             Route::put('settings/password', [PasswordController::class, 'update'])->name('settings.password.update');

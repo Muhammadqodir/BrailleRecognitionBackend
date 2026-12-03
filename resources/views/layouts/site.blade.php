@@ -128,6 +128,22 @@ section{padding:110px 0}
 .page-body{padding:8px 0 110px}
 .page-body .card{max-width:820px;margin:0 auto;padding:56px 60px}
 .page-body .card.narrow{max-width:640px;padding:44px 44px}
+/* forms: contact, delete account */
+.field{margin-bottom:22px}
+.field label{display:block;margin-bottom:8px;font-weight:600;font-size:15px}
+.field input,.field select,.field textarea{width:100%;padding:14px 18px;border-radius:16px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:16px;transition:border-color .2s,box-shadow .2s}
+.field input,.field select{height:54px}
+.field textarea{resize:vertical;min-height:128px;line-height:1.5}
+.field select{appearance:none;-webkit-appearance:none;padding-right:48px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355687A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 16px center;background-size:20px}
+.field input::placeholder,.field textarea::placeholder{color:var(--muted);opacity:.7}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.field small{display:block;margin-top:8px;color:var(--muted);font-size:14px}
+.alert{padding:16px 20px;border-radius:16px;margin-bottom:24px;font-size:16px}
+.alert ul{margin:0;padding-left:20px}
+.alert-success{background:var(--ok-bg);color:var(--ok-ink)}
+.alert-error{background:var(--bad-bg);color:var(--bad-ink)}
 
 /* long text: policy and terms */
 .doc{color:var(--muted);font-size:17px;line-height:1.7}
@@ -171,7 +187,7 @@ footer .copy{margin-top:18px;font-size:13px}
   <div class="wrap">
     <a class="brand" href="{{ $home }}"><img src="/landing/icon.png" alt=""><span>{{ __('site.brand_short') }}</span></a>
     <nav class="nav-links">
-      <a class="sec" href="{{ $home }}#how">{{ __('site.nav_how') }}</a><a class="sec" href="{{ $home }}#features">{{ __('site.nav_features') }}</a><a class="sec" href="{{ $home }}#languages">{{ __('site.nav_languages') }}</a><a class="sec" href="{{ $home }}#faq">{{ __('site.nav_faq') }}</a><a href="{{ Site::path('translator', $loc) }}" @if ($page === 'translator') aria-current="page" @endif>{{ __('site.nav_translator') }}</a><a href="mailto:mqodir777@gmail.com">{{ __('site.nav_contact') }}</a>
+      <a class="sec" href="{{ $home }}#how">{{ __('site.nav_how') }}</a><a class="sec" href="{{ $home }}#features">{{ __('site.nav_features') }}</a><a class="sec" href="{{ $home }}#languages">{{ __('site.nav_languages') }}</a><a class="sec" href="{{ $home }}#faq">{{ __('site.nav_faq') }}</a><a href="{{ Site::path('translator', $loc) }}" @if ($page === 'translator') aria-current="page" @endif>{{ __('site.nav_translator') }}</a><a href="{{ Site::path('contact', $loc) }}" @if ($page === 'contact') aria-current="page" @endif>{{ __('site.nav_contact') }}</a>
     </nav>
     <a class="btn" href="https://onelink.to/vjyqau" target="_blank">{{ __('site.get_app') }}</a>
   </div>
@@ -187,7 +203,7 @@ footer .copy{margin-top:18px;font-size:13px}
       <nav>
         <a href="{{ Site::path('translator', $loc) }}">{{ __('site.nav_translator') }}</a>
         <a href="https://buymeacoffee.com/braillerecognition">{{ __('site.donate') }}</a>
-        <a href="mailto:mqodir777@gmail.com">{{ __('site.contact_us') }}</a>
+        <a href="{{ Site::path('contact', $loc) }}">{{ __('site.contact_us') }}</a>
         <a href="/privacy-policy" @if (request()->is('privacy-policy')) aria-current="page" @endif>{{ __('site.privacy') }}</a>
         <a href="/terms-of-use" @if (request()->is('terms-of-use')) aria-current="page" @endif>{{ __('site.terms') }}</a>
         <a href="/remove-profile" @if (request()->is('remove-profile')) aria-current="page" @endif>{{ __('site.delete_account') }}</a>

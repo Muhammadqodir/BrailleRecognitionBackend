@@ -6,21 +6,6 @@
 
 @section('head')
 <style>
-.field{margin-bottom:22px}
-.field label{display:block;margin-bottom:8px;font-weight:600;font-size:15px}
-.field input,.field select,.field textarea{width:100%;padding:14px 18px;border-radius:16px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:16px;transition:border-color .2s,box-shadow .2s}
-.field input,.field select{height:54px}
-.field textarea{resize:vertical;min-height:128px;line-height:1.5}
-.field select{appearance:none;-webkit-appearance:none;padding-right:48px;cursor:pointer;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355687A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 16px center;background-size:20px}
-.field input::placeholder,.field textarea::placeholder{color:var(--muted);opacity:.7}
-.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
-.field small{display:block;margin-top:8px;color:var(--muted);font-size:14px}
-.alert{padding:16px 20px;border-radius:16px;margin-bottom:24px;font-size:16px}
-.alert ul{margin:0;padding-left:20px}
-.alert-success{background:var(--ok-bg);color:var(--ok-ink)}
-.alert-error{background:var(--bad-bg);color:var(--bad-ink)}
 .notice{margin:6px 0 28px;padding:18px 20px;border-radius:16px;background:var(--warn-bg);color:var(--warn-ink);font-size:15px}
 .notice ul{margin:8px 0 0 20px}
 .notice li{margin-bottom:4px}

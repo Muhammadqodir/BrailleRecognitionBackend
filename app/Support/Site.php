@@ -4,7 +4,7 @@ namespace App\Support;
 
 /**
  * Addresses of the public site's pages in each language (config/site.php).
- * Pages that come in every language are 'home' and 'translator'.
+ * Pages that come in every language are 'home', 'translator' and 'contact'.
  */
 class Site
 {
@@ -26,6 +26,7 @@ class Site
 
         return match ($page) {
             'translator' => $prefix.'/'.self::locales()[$locale]['translator'],
+            'contact' => $prefix.'/contact',
             default => $prefix === '' ? '/' : $prefix,
         };
     }
@@ -35,11 +36,11 @@ class Site
         return self::base().self::path($page, $locale);
     }
 
-    /** The page (home or translator) the current route shows, if it comes in every language. */
+    /** The page (home, translator or contact) the current route shows, if it comes in every language. */
     public static function currentPage(): ?string
     {
         $name = request()->route()?->getName() ?? '';
 
-        return preg_match('/^(home|translator)\./', $name, $m) ? $m[1] : null;
+        return preg_match('/^(home|translator|contact)\./', $name, $m) ? $m[1] : null;
     }
 }

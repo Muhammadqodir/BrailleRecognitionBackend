@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { CreditCard, Database, LayoutGrid, ScanText, SquareDashedMousePointer, Users } from 'lucide-react';
+import { CreditCard, Database, LayoutGrid, Mail, Newspaper, ScanText, SquareDashedMousePointer, Users } from 'lucide-react';
 import * as React from 'react';
 
 import { Logo } from '@/components/logo';
@@ -10,8 +10,10 @@ import {
     SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
+    SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarSeparator,
@@ -20,7 +22,8 @@ import type { SharedProps } from '@/types';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const { url, props: pageProps } = usePage<SharedProps>();
-    const { routes } = pageProps;
+    const { routes, newMessages } = pageProps;
+    const isActive = (href: string) => url.split('?')[0] === new URL(href).pathname;
 
     const navItems = [
         {
@@ -55,6 +58,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         },
     ];
 
+    // The public website: home page stories and contact page messages.
+    const siteItems = [
+        { title: 'Stories', href: routes.stories, icon: Newspaper, badge: 0 },
+        { title: 'Messages', href: routes.messages, icon: Mail, badge: newMessages },
+    ];
+
     return (
         <Sidebar collapsible="icon" {...props}>
             <SidebarHeader className="h-14 justify-center p-0">
@@ -79,12 +88,30 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         <SidebarMenu>
                             {navItems.map((item) => (
                                 <SidebarMenuItem key={item.href}>
-                                    <SidebarMenuButton asChild isActive={url.split('?')[0] === new URL(item.href).pathname} tooltip={item.title}>
+                                    <SidebarMenuButton asChild isActive={isActive(item.href)} tooltip={item.title}>
                                         <Link href={item.href}>
                                             <item.icon />
                                             <span>{item.title}</span>
                                         </Link>
                                     </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            ))}
+                        </SidebarMenu>
+                    </SidebarGroupContent>
+                </SidebarGroup>
+                <SidebarGroup>
+                    <SidebarGroupLabel>Website</SidebarGroupLabel>
+                    <SidebarGroupContent>
+                        <SidebarMenu>
+                            {siteItems.map((item) => (
+                                <SidebarMenuItem key={item.href}>
+                                    <SidebarMenuButton asChild isActive={isActive(item.href)} tooltip={item.title}>
+                                        <Link href={item.href}>
+                                            <item.icon />
+                                            <span>{item.title}</span>
+                                        </Link>
+                                    </SidebarMenuButton>
+                                    {item.badge > 0 && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
                                 </SidebarMenuItem>
                             ))}
                         </SidebarMenu>
