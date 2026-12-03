@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'seo_title' => 'Traductor Braille y Escáner – App de braille a texto',
+    'seo_description' => 'Haz una foto al braille y léelo como texto en segundos. App traductora de braille para iPhone y Android: 16 códigos braille en 14 idiomas, detectados automáticamente.',
+    'og_alt' => 'App Traductor Braille y Escáner convirtiendo una foto de braille en texto',
+    'brand_short' => 'Traductor Braille',
+    'nav_how' => 'Cómo funciona',
+    'nav_features' => 'Funciones',
+    'nav_languages' => 'Idiomas',
+    'nav_faq' => 'Preguntas',
+    'nav_translator' => 'Traductor braille',
+    'nav_contact' => 'Contacto',
+    'get_app' => 'Descargar la app',
+    'donate' => 'Donar',
+    'contact_us' => 'Contáctanos',
+    'privacy' => 'Política de privacidad',
+    'terms' => 'Términos de uso',
+    'delete_account' => 'Eliminar cuenta',
+    'language' => 'Idioma',
+    'rights' => 'Todos los derechos reservados.',
+    'appstore_small' => 'Descárgalo en el',
+    'appstore' => 'App Store',
+    'play_small' => 'Disponible en',
+    'play' => 'Google Play',
+    'scan_qr' => 'Escanea para descargar la app',
+    'qr_alt' => 'Código QR para descargar la app',
+];

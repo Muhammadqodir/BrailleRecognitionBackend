@@ -9,13 +9,37 @@ use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\TranslationController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\ProfileDeletionController;
+use App\Http\Middleware\CanonicalSiteHost;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SiteLocale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
+/*
+| The public site. Search engines rank it on config('site.host')
+| (braillescanner.com); CanonicalSiteHost forwards its pages from the old
+| address. The home page and the braille translator come in every language of
+| config('site.locales'): English at the root, the rest under /es, /fr, ...
+*/
+Route::middleware(CanonicalSiteHost::class)->group(function () {
+    foreach (config('site.locales') as $locale => $cfg) {
+        Route::prefix($locale === 'en' ? '' : $locale)
+            ->middleware(SiteLocale::class.':'.$locale)
+            ->group(function () use ($locale, $cfg) {
+                Route::get('/', fn () => view('welcome'))->name('home.'.$locale);
+                Route::get($cfg['translator'], fn () => view('translator'))->name('translator.'.$locale);
+            });
+    }
+
+    Route::get('/privacy-policy', fn () => view('privacy'))->name('privacy.policy');
+    Route::get('/terms-of-use', fn () => view('terms'))->name('terms.of.use');
+    Route::get('/remove-profile', [ProfileDeletionController::class, 'showForm'])->name('profile.deletion.form');
+
+    // Every page in every language, with each page's other languages beside it.
+    Route::get('/sitemap.xml', function () {
+        return response()->view('sitemap')->header('Content-Type', 'application/xml; charset=utf-8');
+    })->name('sitemap');
+});
 
 /*
 | braillescanner.com/app: the one link for videos, posts and QR codes. A phone
@@ -28,21 +52,12 @@ Route::get('/app', function (Request $request) {
         (bool) preg_match('/iPhone|iPad|iPod/i', $ua) => 'https://apps.apple.com/app/id1669110413',
         stripos($ua, 'Android') !== false => 'https://play.google.com/store/apps/details?id=uz.mq.braillerecognition'
             .'&referrer='.rawurlencode('utm_source=braillescanner.com&utm_medium=app_link'),
-        default => url('/'),
+        default => \App\Support\Site::url('home', 'en'),
     };
 
     return redirect()->away($to)->header('Cache-Control', 'no-store');
 })->name('app.link');
 
-Route::get('/privacy-policy', function () {
-    return view('privacy');
-})->name('privacy.policy');
-
-Route::get('/terms-of-use', function () {
-    return view('terms');
-})->name('terms.of.use');
-
-Route::get('/remove-profile', [ProfileDeletionController::class, 'showForm'])->name('profile.deletion.form');
 Route::post('/remove-profile', [ProfileDeletionController::class, 'submitRequest'])->name('profile.deletion.submit');
 
 /*

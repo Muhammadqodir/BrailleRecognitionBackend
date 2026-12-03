@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'seo_title' => 'Tłumacz i skaner Braille’a – aplikacja: brajl na tekst',
+    'seo_description' => 'Zrób zdjęcie brajla i odczytaj go jako tekst w kilka sekund. Tłumacz brajla na iPhone’a i Androida: 16 kodów brajlowskich w 14 językach, rozpoznawanych automatycznie.',
+    'og_alt' => 'Aplikacja Tłumacz i skaner Braille’a zamienia zdjęcie brajla na tekst',
+    'brand_short' => 'Tłumacz brajla',
+    'nav_how' => 'Jak to działa',
+    'nav_features' => 'Funkcje',
+    'nav_languages' => 'Języki',
+    'nav_faq' => 'FAQ',
+    'nav_translator' => 'Tłumacz brajla',
+    'nav_contact' => 'Kontakt',
+    'get_app' => 'Pobierz aplikację',
+    'donate' => 'Wesprzyj',
+    'contact_us' => 'Napisz do nas',
+    'privacy' => 'Polityka prywatności',
+    'terms' => 'Warunki korzystania',
+    'delete_account' => 'Usuń konto',
+    'language' => 'Język',
+    'rights' => 'Wszelkie prawa zastrzeżone.',
+    'appstore_small' => 'Pobierz z',
+    'appstore' => 'App Store',
+    'play_small' => 'Pobierz z',
+    'play' => 'Google Play',
+    'scan_qr' => 'Zeskanuj, aby pobrać aplikację',
+    'qr_alt' => 'Kod QR do pobrania aplikacji',
+];

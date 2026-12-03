@@ -6,32 +6,45 @@
     @section('scripts').
 --}}
 <!DOCTYPE html>
-<html lang="en">
+@php
+    use App\Support\Site;
+    $loc = app()->getLocale();
+    $page = Site::currentPage();   // 'home' or 'translator' when the page comes in every language
+    $home = Site::path('home', $loc);
+    // @section('title', ...) arrives HTML-escaped; decode it so {{ }} escapes it only once.
+    $seoTitle = html_entity_decode(trim($__env->yieldContent('title')), ENT_QUOTES) ?: __('site.seo_title');
+    $seoDescription = html_entity_decode(trim($__env->yieldContent('description')), ENT_QUOTES) ?: __('site.seo_description');
+    // One address for search engines (braillescanner.com), whatever host or scheme the visit used.
+    $seoUrl = Site::base() . (request()->path() === '/' ? '/' : '/' . request()->path());
+    $seoImage = Site::base() . '/landing/og.png';
+@endphp
+<html lang="{{ $loc }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-@php
-    $seoTitle = trim($__env->yieldContent('title')) ?: 'Braille Translator & Scanner – Braille to Text App';
-    $seoDescription = trim($__env->yieldContent('description')) ?: 'Take a photo of braille and read it as text in seconds. Braille translator app for iPhone and Android: 16 braille codes in 14 languages, detected automatically.';
-    // Canonical host is fixed so http://, www. or IP visits never compete with the real URL.
-    $seoUrl = 'https://braillerecognition.alfocus.uz' . (request()->path() === '/' ? '/' : '/' . request()->path());
-    $seoImage = 'https://braillerecognition.alfocus.uz/images/banner_2.png';
-@endphp
 <title>{{ $seoTitle }}</title>
 <meta name="description" content="{{ $seoDescription }}">
 <meta name="robots" content="@yield('robots', 'index, follow, max-image-preview:large')">
 <link rel="canonical" href="{{ $seoUrl }}">
+@if ($page)
+@foreach (Site::locales() as $l => $cfg)
+<link rel="alternate" hreflang="{{ $l }}" href="{{ Site::url($page, $l) }}">
+@endforeach
+<link rel="alternate" hreflang="x-default" href="{{ Site::url($page, 'en') }}">
+@endif
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Braille Recognition">
-<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Braille Translator & Scanner">
+<meta property="og:locale" content="{{ Site::locales()[$loc]['og'] }}">
 <meta property="og:url" content="{{ $seoUrl }}">
 <meta property="og:title" content="{{ $seoTitle }}">
 <meta property="og:description" content="{{ $seoDescription }}">
 <meta property="og:image" content="{{ $seoImage }}">
-<meta property="og:image:alt" content="Braille Translator & Scanner app turning a photo of braille into text">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ __('site.og_alt') }}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ $seoTitle }}">
 <meta name="twitter:description" content="{{ $seoDescription }}">
@@ -99,7 +112,10 @@ section{padding:110px 0}
 .nav .wrap{display:flex;align-items:center;height:64px;gap:28px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em}
 .brand img{width:32px;height:32px;border-radius:8px}
-.nav-links{display:flex;gap:26px;margin-left:auto;font-size:15px;color:var(--muted)}
+.nav-links{display:flex;gap:26px;margin-left:auto;font-size:15px;color:var(--muted);white-space:nowrap}
+.brand{white-space:nowrap}
+/* Long nav words (ru, pl, de): keep the translator and contact links, drop the page anchors first. */
+@media(max-width:1140px){.nav-links .sec{display:none}}
 .nav-links a:hover{color:var(--ink)}
 @media(max-width:860px){.nav-links{display:none}.nav .btn{margin-left:auto}.nav .wrap{gap:12px}}
 @media(max-width:480px){.brand span{display:none}}
@@ -134,7 +150,10 @@ footer .wrap{position:relative}
 footer .row{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap;align-items:center}
 footer nav{display:flex;gap:24px;flex-wrap:wrap}
 footer nav a:hover,footer nav a[aria-current]{color:var(--ink)}
-footer .copy{margin-top:26px;font-size:13px}
+footer .langs{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:26px;font-size:14px}
+footer .langs a:hover,footer .langs a[aria-current]{color:var(--ink)}
+footer .langs a[aria-current]{font-weight:600}
+footer .copy{margin-top:18px;font-size:13px}
 .cell{height:1em;width:.667em;margin-right:.28em;fill:currentColor;display:inline-block;vertical-align:top}
 .cell .o{opacity:.2}
 @media(max-width:600px){
@@ -150,11 +169,11 @@ footer .copy{margin-top:26px;font-size:13px}
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/landing/icon.png" alt=""><span>Braille Translator</span></a>
+    <a class="brand" href="{{ $home }}"><img src="/landing/icon.png" alt=""><span>{{ __('site.brand_short') }}</span></a>
     <nav class="nav-links">
-      <a href="/#how">How it works</a><a href="/#features">Features</a><a href="/#languages">Languages</a><a href="/#faq">FAQ</a><a href="mailto:mqodir777@gmail.com">Contact</a>
+      <a class="sec" href="{{ $home }}#how">{{ __('site.nav_how') }}</a><a class="sec" href="{{ $home }}#features">{{ __('site.nav_features') }}</a><a class="sec" href="{{ $home }}#languages">{{ __('site.nav_languages') }}</a><a class="sec" href="{{ $home }}#faq">{{ __('site.nav_faq') }}</a><a href="{{ Site::path('translator', $loc) }}" @if ($page === 'translator') aria-current="page" @endif>{{ __('site.nav_translator') }}</a><a href="mailto:mqodir777@gmail.com">{{ __('site.nav_contact') }}</a>
     </nav>
-    <a class="btn" href="https://onelink.to/vjyqau" target="_blank">Get the app</a>
+    <a class="btn" href="https://onelink.to/vjyqau" target="_blank">{{ __('site.get_app') }}</a>
   </div>
 </header>
 
@@ -164,16 +183,22 @@ footer .copy{margin-top:26px;font-size:13px}
   <div class="pat" aria-hidden="true"></div>
   <div class="wrap">
     <div class="row">
-      <a class="brand" href="/"><img src="/landing/icon.png" alt="">Braille Translator &amp; Scanner</a>
+      <a class="brand" href="{{ $home }}"><img src="/landing/icon.png" alt="">Braille Translator &amp; Scanner</a>
       <nav>
-        <a href="https://buymeacoffee.com/braillerecognition">Donate</a>
-        <a href="mailto:mqodir777@gmail.com">Contact us</a>
-        <a href="/privacy-policy" @if (request()->is('privacy-policy')) aria-current="page" @endif>Privacy policy</a>
-        <a href="/terms-of-use" @if (request()->is('terms-of-use')) aria-current="page" @endif>Terms of use</a>
-        <a href="/remove-profile" @if (request()->is('remove-profile')) aria-current="page" @endif>Delete account</a>
+        <a href="{{ Site::path('translator', $loc) }}">{{ __('site.nav_translator') }}</a>
+        <a href="https://buymeacoffee.com/braillerecognition">{{ __('site.donate') }}</a>
+        <a href="mailto:mqodir777@gmail.com">{{ __('site.contact_us') }}</a>
+        <a href="/privacy-policy" @if (request()->is('privacy-policy')) aria-current="page" @endif>{{ __('site.privacy') }}</a>
+        <a href="/terms-of-use" @if (request()->is('terms-of-use')) aria-current="page" @endif>{{ __('site.terms') }}</a>
+        <a href="/remove-profile" @if (request()->is('remove-profile')) aria-current="page" @endif>{{ __('site.delete_account') }}</a>
       </nav>
     </div>
-    <div class="copy">© 2026 <a href="https://alfocus.uz" target="_blank">AL-FOCUS TECH LLC</a>. All rights reserved.</div>
+    <div class="langs" aria-label="{{ __('site.language') }}">
+      @foreach (Site::locales() as $l => $cfg)
+        <a href="{{ Site::path($page ?? 'home', $l) }}" hreflang="{{ $l }}" lang="{{ $l }}" @if ($l === $loc) aria-current="true" @endif>{{ $cfg['name'] }}</a>
+      @endforeach
+    </div>
+    <div class="copy">© 2026 <a href="https://alfocus.uz" target="_blank">AL-FOCUS TECH LLC</a>. {{ __('site.rights') }}</div>
   </div>
 </footer>
 

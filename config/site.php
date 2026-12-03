@@ -1,0 +1,32 @@
+<?php
+
+/*
+| The public website (home, braille translator, Privacy, Terms, Delete account).
+| braillescanner.com is the address search engines rank; the old site address
+| still serves the API and the admin, and its public pages forward here.
+*/
+return [
+
+    'host' => env('SITE_HOST', 'braillescanner.com'),
+
+    // Public pages asked for on these hosts are sent to 'host' with a 301.
+    'legacy_hosts' => ['braillerecognition.alfocus.uz', 'www.braillescanner.com'],
+
+    /*
+    | The languages the home page and the translator come in. English lives at
+    | the root, the rest under their code (/es, /es/traductor-braille). Each
+    | has its own words for the translator's address, and the translator's
+    | starting braille table.
+    */
+    'locales' => [
+        'en' => ['name' => 'English', 'og' => 'en_US', 'translator' => 'braille-translator', 'table' => 'en-g2'],
+        'es' => ['name' => 'Español', 'og' => 'es_ES', 'translator' => 'traductor-braille', 'table' => 'es'],
+        'fr' => ['name' => 'Français', 'og' => 'fr_FR', 'translator' => 'traducteur-braille', 'table' => 'fr'],
+        'pt' => ['name' => 'Português', 'og' => 'pt_BR', 'translator' => 'tradutor-braille', 'table' => 'pt'],
+        'de' => ['name' => 'Deutsch', 'og' => 'de_DE', 'translator' => 'braille-uebersetzer', 'table' => 'de'],
+        'it' => ['name' => 'Italiano', 'og' => 'it_IT', 'translator' => 'traduttore-braille', 'table' => 'it'],
+        'pl' => ['name' => 'Polski', 'og' => 'pl_PL', 'translator' => 'tlumacz-brajla', 'table' => 'pl'],
+        'ru' => ['name' => 'Русский', 'og' => 'ru_RU', 'translator' => 'perevodchik-brajlya', 'table' => 'ru'],
+    ],
+
+];

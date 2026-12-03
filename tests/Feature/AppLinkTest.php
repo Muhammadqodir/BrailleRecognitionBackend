@@ -35,7 +35,7 @@ class AppLinkTest extends TestCase
     public function test_a_computer_goes_to_the_home_page(): void
     {
         $this->open('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36')
-            ->assertRedirect(url('/'));
-        $this->get('/app', ['User-Agent' => ''])->assertRedirect(url('/'));
+            ->assertRedirect(\App\Support\Site::url('home', 'en'));
+        $this->get('/app', ['User-Agent' => ''])->assertRedirect(\App\Support\Site::url('home', 'en'));
     }
 }
