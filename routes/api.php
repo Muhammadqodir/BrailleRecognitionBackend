@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AppleNotificationController;
 use App\Http\Controllers\Api\AvailableLanguageController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AppConfigController;
+use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\RevenueCatWebhookController;
 use App\Http\Controllers\Api\ScanAttemptController;
 use App\Http\Controllers\Api\SubscriptionController;
@@ -126,4 +127,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // The phone's own reading of a scan it passed to the OCR host: training
     // material for the on-device model, never shown in history.
     Route::post('/scan-attempts', [ScanAttemptController::class, 'store']);
+
+    // The install's FCM token, for push notifications.
+    Route::post('/push-token', [PushTokenController::class, 'store']);
 });

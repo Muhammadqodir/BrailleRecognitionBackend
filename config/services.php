@@ -94,4 +94,11 @@ return [
         'package' => env('PLAY_PACKAGE', 'uz.mq.braillerecognition'),
     ],
 
+    // Push notifications (FCM HTTP v1). Any service account of the Firebase
+    // project that may send messages; the Play one can, so it is the default.
+    'fcm' => [
+        'service_account_path' => env('FCM_SERVICE_ACCOUNT_PATH', env('PLAY_SERVICE_ACCOUNT_PATH', '')),
+        'project' => env('FCM_PROJECT', ''),
+    ],
+
 ];
