@@ -297,6 +297,34 @@ class AdminPagesTest extends TestCase
             );
     }
 
+    public function test_dashboard_says_why_the_paywall_plans_did_not_load(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-19 12:00:00'));
+        [$old, $failed, $recovered, $buyer] = User::factory()->count(4)->create()->all();
+        $why = ['error_code' => 'storeProblemError', 'error_detail' => 'BILLING_UNAVAILABLE'];
+
+        // An app from before 4.8 says only that it failed; 4.8 says why, also
+        // after "Try again"; a retry that loads the plans is not a failure.
+        $this->event($old, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => true], 'ru-RU', 'android', now()->subDays(1));
+        $this->event($failed, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => true, 'error_code' => 'empty'], 'ru-RU', 'android', now()->subDays(1));
+        $this->event($failed, 'paywall_plans_retried', ['placement' => 'onboarding', 'plans_loaded' => false, ...$why], 'ru-RU', 'android', now()->subDays(1));
+        $this->event($recovered, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => true, ...$why], 'en-US', 'android', now()->subDays(1));
+        $this->event($recovered, 'paywall_plans_retried', ['placement' => 'onboarding', 'plans_loaded' => true], 'en-US', 'android', now()->subDays(1));
+        // A store failure from 4.8 is grouped by code, not by translated text.
+        $this->event($buyer, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => false], 'de-DE', 'android', now()->subDays(1));
+        $this->event($buyer, 'paywall_cta_tapped', ['placement' => 'onboarding', 'currency' => 'EUR', 'payment_note' => true], 'de-DE', 'android', now()->subDays(1));
+        $this->event($buyer, 'purchase_failed', ['placement' => 'onboarding', 'message' => 'Kauf nicht erlaubt', 'error_code' => 'purchaseNotAllowedError'], 'de-DE', 'android', now()->subDays(1));
+
+        $this->actingAs($this->admin, 'admin')->get(route('admin.dashboard', ['range' => '30d']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('paywall.1.viewed', 4)
+                ->where('paywall.1.loadErrors', 2)
+                ->where('paywall.1.loadReasons', [['key' => 'storeProblemError — BILLING_UNAVAILABLE', 'count' => 1], ['key' => null, 'count' => 1]])
+                ->where('paywall.1.failures', [['key' => 'purchaseNotAllowedError', 'count' => 1]])
+            );
+    }
+
     public function test_dashboard_period_can_be_a_preset_or_custom_dates(): void
     {
         $this->travelTo(Carbon::parse('2026-11-19 12:00:00'));
