@@ -254,6 +254,49 @@ class AdminPagesTest extends TestCase
             );
     }
 
+    public function test_dashboard_follows_the_paywall_to_the_store_sheet(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-19 12:00:00'));
+        [$a, $b, $c, $d, $e] = User::factory()->count(5)->create()->all();
+        $tap = ['placement' => 'onboarding', 'currency' => 'USD', 'trial_days' => 7, 'intro_eligibility' => 'eligible'];
+
+        // Android: one cancels then starts a trial, one gets a store error,
+        // one taps and never hears back, one only looks (plans failed).
+        $this->event($a, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => false], 'en-US', 'android', now()->subDays(2));
+        $this->event($a, 'paywall_cta_tapped', $tap, 'en-US', 'android', now()->subDays(2));
+        $this->event($a, 'purchase_cancelled', $tap, 'en-US', 'android', now()->subDays(2));
+        $this->event($a, 'trial_started', $tap, 'en-US', 'android', now()->subDays(1));
+        $this->event($b, 'paywall_viewed', ['placement' => 'scan_gate', 'has_error' => false], 'pt-BR', 'android', now()->subDays(2));
+        $this->event($b, 'paywall_cta_tapped', ['placement' => 'scan_gate', 'currency' => 'BRL'], 'pt-BR', 'android', now()->subDays(2));
+        $this->event($b, 'purchase_failed', ['placement' => 'scan_gate', 'message' => 'Payment declined'], 'pt-BR', 'android', now()->subDays(2));
+        $this->event($c, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => false], 'en-US', 'android', now()->subDays(1));
+        $this->event($c, 'paywall_cta_tapped', [...$tap, 'trial_days' => 0], 'en-US', 'android', now()->subDays(1));
+        $this->event($d, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => true], 'en-US', 'android', now()->subDays(1));
+        // iPhone: one look, no tap. Old events fall outside the period.
+        $this->event($e, 'paywall_viewed', ['placement' => 'onboarding', 'has_error' => false], 'en-US', 'ios', now()->subDays(1));
+        $this->event($e, 'paywall_cta_tapped', $tap, 'en-US', 'ios', now()->subDays(60));
+
+        $this->actingAs($this->admin, 'admin')->get(route('admin.dashboard', ['range' => '30d']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('paywall.0.platform', 'ios')
+                ->where('paywall.0.viewed', 1)
+                ->where('paywall.0.tapped', 0)
+                ->where('paywall.1.platform', 'android')
+                ->where('paywall.1.viewed', 4)
+                ->where('paywall.1.loadErrors', 1)
+                ->where('paywall.1.tapped', 3)
+                ->where('paywall.1.outcomes', [
+                    ['key' => 'trial', 'count' => 1], ['key' => 'bought', 'count' => 0], ['key' => 'failed', 'count' => 1],
+                    ['key' => 'cancelled', 'count' => 0], ['key' => 'none', 'count' => 1],
+                ])
+                ->where('paywall.1.failures', [['key' => 'Payment declined', 'count' => 1]])
+                ->where('paywall.1.trialShown', [['key' => 'not_shown', 'count' => 1], ['key' => 'shown', 'count' => 1], ['key' => null, 'count' => 1]])
+                ->where('paywall.1.placements.0', ['key' => 'onboarding', 'viewed' => 3, 'tapped' => 2, 'started' => 1])
+                ->where('paywall.1.currencies.0', ['key' => 'USD', 'viewed' => 0, 'tapped' => 2, 'started' => 1])
+            );
+    }
+
     public function test_dashboard_period_can_be_a_preset_or_custom_dates(): void
     {
         $this->travelTo(Carbon::parse('2026-11-19 12:00:00'));

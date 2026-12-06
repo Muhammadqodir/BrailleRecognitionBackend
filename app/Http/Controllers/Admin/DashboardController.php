@@ -8,6 +8,7 @@ use App\Models\Translation;
 use App\Models\User;
 use App\Support\Country;
 use App\Support\Customers;
+use App\Support\PaywallFunnel;
 use App\Support\Period;
 use App\Support\Purchases;
 use App\Support\Sql;
@@ -46,6 +47,7 @@ class DashboardController extends Controller
             'countries' => $this->countries($period, $previous, $purchases),
             'newUsersBy' => $this->newUsersBy($period, $previous),
             'funnel' => $this->funnel($period, $purchases),
+            'paywall' => PaywallFunnel::between($period),
             'customers' => Customers::portrait($purchases, $period),
             'brailleLanguages' => $this->brailleLanguages($period),
             'subscriptionEvents' => $this->recentSubscriptionEvents(),
