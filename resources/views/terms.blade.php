@@ -18,8 +18,8 @@
   <div class="wrap">
     <img class="icon" src="/landing/icon.png" alt="">
     <h1>Terms of Use</h1>
-    <p class="lead">These terms govern your use of BrailleRecognition, including the Braille Premium auto-renewable subscription.</p>
-    <span class="chip">These terms are effective as of August 10, 2026</span>
+    <p class="lead">These terms govern your use of BrailleRecognition, including the Braille Premium subscriptions and the one-time Lifetime purchase.</p>
+    <span class="chip">These terms are effective as of December 7, 2026</span>
   </div>
 </section>
 
@@ -27,7 +27,7 @@
   <div class="wrap">
     <article class="card doc">
 <p>
-    <strong>Braille Recognition</strong> ("the App") is provided by
+    <strong>Braille Recognition</strong> (in the stores: Braille Translator &amp; Scanner; "the App") is provided by
     <strong>AL-FOCUS TECH LLC</strong>. By downloading or using the App you agree to these Terms
     of Use. If you do not agree, please do not use the App.
 </p>
@@ -50,22 +50,23 @@
 
 <h2>Accounts</h2>
 <p>
-    The App requires an account. You are responsible for keeping your credentials secure and for
+    The App uses an account. If you do not sign in with Apple or Google, it creates an anonymous
+    account for you. You are responsible for keeping your credentials secure and for
     activity that occurs under your account. We may suspend accounts used for abuse, automated
     scraping, or attempts to circumvent usage limits.
 </p>
 
 <h2>Free Translations</h2>
 <p>
-    Every account receives <strong>3 free translations</strong>, counted once per account for the
-    lifetime of that account. Once they are used, continued translation requires an active
-    subscription.
+    You receive <strong>3 free translations</strong>. They are counted per account and per device, so
+    a new account or a reinstall on the same device does not add more, and deleting a scan does not
+    give one back. Once they are used, continued translation requires Braille Premium.
 </p>
 
-<h2>Braille Premium Subscription</h2>
+<h2>Braille Premium</h2>
 <p>
-    Braille Premium is offered as an auto-renewable subscription. It unlocks unlimited
-    translations, removes advertising, and restores access to your full translation history.
+    Braille Premium unlocks unlimited translations and your full translation history. It is offered
+    as an auto-renewable subscription (Monthly or Yearly) or as a one-time purchase (Lifetime).
 </p>
 
 <table class="plan-table">
@@ -78,31 +79,36 @@
     </thead>
     <tbody>
         <tr>
-            <td>Braille Premium Weekly</td>
-            <td>1 week</td>
-            <td>US$6.99</td>
+            <td>Braille Premium Monthly</td>
+            <td>1 month, renews</td>
+            <td>US$4.99</td>
         </tr>
         <tr>
             <td>Braille Premium Yearly</td>
-            <td>1 year</td>
-            <td>US$49.99</td>
+            <td>1 year, renews</td>
+            <td>US$29.99</td>
+        </tr>
+        <tr>
+            <td>Braille Premium Lifetime</td>
+            <td>One-time payment</td>
+            <td>US$59.99</td>
         </tr>
     </tbody>
 </table>
 
 <p>
-    Prices are shown in US dollars and may vary by territory. The exact price and billing period
+    These are the prices in the United States; they vary by territory. The exact price and billing period
     that apply to you are always displayed on the purchase screen inside the App before you
     confirm.
 </p>
 <ul>
     <li>Payment is charged to your Apple ID or Google Play account at confirmation of purchase.</li>
     <li>
-        The subscription <strong>renews automatically</strong> unless auto-renew is turned off at
+        A Monthly or Yearly subscription <strong>renews automatically</strong> unless auto-renew is turned off at
         least <strong>24 hours before the end of the current period</strong>.
     </li>
     <li>
-        Your account is charged for renewal within 24 hours prior to the end of the current
+        For a subscription, your account is charged for renewal within 24 hours prior to the end of the current
         period, at the price of the plan you selected.
     </li>
     <li>
@@ -114,6 +120,10 @@
     <li>
         Where a free trial is offered, any unused portion of it is forfeited when a subscription
         is purchased.
+    </li>
+    <li>
+        Lifetime is paid once. It does not renew, has no free trial, and does not cancel a subscription
+        you already have; cancel that subscription yourself in your store account settings.
     </li>
 </ul>
 
