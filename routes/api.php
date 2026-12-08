@@ -24,19 +24,24 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
 
-    // Public routes
-    Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login',    [AuthController::class, 'login']);
+    // Public, unauthenticated account surface. Throttled hard per IP
+    // (throttle:auth) because this is where brute force and account farming
+    // would hit.
+    Route::middleware('throttle:auth')->group(function () {
+        // Public routes
+        Route::post('/register', [AuthController::class, 'register']);
+        Route::post('/login',    [AuthController::class, 'login']);
 
-    // Social sign-in
-    Route::post('/google', [AuthController::class, 'googleSignIn']);
-    Route::post('/apple',  [AuthController::class, 'appleSignIn']);
+        // Social sign-in
+        Route::post('/google', [AuthController::class, 'googleSignIn']);
+        Route::post('/apple',  [AuthController::class, 'appleSignIn']);
 
-    // Anonymous-first. The app calls /anonymous on a fresh install and /legacy
-    // when it still holds a token from the old PHP backend, so an existing
-    // install is recognised without ever showing a login screen.
-    Route::post('/anonymous', [DeviceAuthController::class, 'anonymous']);
-    Route::post('/legacy',    [DeviceAuthController::class, 'legacy']);
+        // Anonymous-first. The app calls /anonymous on a fresh install and
+        // /legacy when it still holds a token from the old PHP backend, so an
+        // existing install is recognised without ever showing a login screen.
+        Route::post('/anonymous', [DeviceAuthController::class, 'anonymous']);
+        Route::post('/legacy',    [DeviceAuthController::class, 'legacy']);
+    });
 
     // Authenticated routes
     Route::middleware('auth:sanctum')->group(function () {
@@ -96,7 +101,8 @@ Route::get('/config', [AppConfigController::class, 'show']);
 | gating it.
 |
 */
-Route::post('/events', [AnalyticsController::class, 'store']);
+Route::post('/events', [AnalyticsController::class, 'store'])
+    ->middleware('throttle:events');
 
 /*
 |--------------------------------------------------------------------------

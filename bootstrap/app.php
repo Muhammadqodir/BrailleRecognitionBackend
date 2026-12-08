@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
 
+        // Apply the "api" rate limiter (see AppServiceProvider) to every API
+        // route. Per-route throttles (throttle:auth, throttle:events) stack on
+        // top of this for the sensitive endpoints.
+        $middleware->throttleApi('api');
+
         // Only the admin dashboard has a login page. Everything else keeps
         // Laravel's default, so an API request is never sent there.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is(config('braille.admin_path'), config('braille.admin_path').'/*')
