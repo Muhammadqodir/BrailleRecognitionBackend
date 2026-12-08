@@ -27,6 +27,7 @@ export interface PaywallPlatform {
     trialShown: Ranked[];
     eligibility: Ranked[];
     failures: Ranked[];
+    loadReasons: Ranked[];
     placements: Row[];
     currencies: Row[];
     versions: Row[];
@@ -152,6 +153,7 @@ function PlatformPaywall({ data }: { data: PaywallPlatform }) {
             </div>
 
             <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2">
+                <Chips title="Why plans did not load" rows={data.loadReasons} label={(k) => k || 'Not logged (before 4.8)'} />
                 <Chips title="Store errors" rows={data.failures} label={(k) => k || 'No message'} />
                 <Chips title="Trial on the tapped plan" rows={data.trialShown} label={(k) => (k ? (SHOWN[k] ?? k) : 'Not logged (older app)')} />
                 <Chips title="Store says trial eligible" rows={data.eligibility} label={(k) => k ?? 'Not logged (older app)'} />
