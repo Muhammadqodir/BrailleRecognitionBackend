@@ -3,12 +3,15 @@ import { classify, loadOrt, session, type GrayPhoto } from './dot-classifier';
 /**
  * The cell detector, run in the browser so a page can start from a newer
  * model than the one on the user's phone. The steps are the app's own
- * (BrailleRecognitionFlutter lib/ocr/pipeline.dart): letterbox to 1024 with
- * grey 114 padding, YOLO output -> boxes over 0.25, overlap NMS (over the
- * smaller box, 0.4), then the dot classifier; cells with no dots are dropped.
+ * (BrailleRecognitionFlutter lib/ocr/pipeline.dart): letterbox to the model's
+ * input size (1280 since H7, 1024 before) with grey 114 padding, YOLO
+ * output -> boxes over 0.25, overlap NMS (over the smaller box, 0.4), then
+ * the dot classifier; cells with no dots are dropped.
  * A lower [conf] finds more cells on faint pages (and more false ones).
  */
-const DET_SIZE = 1024;
+
+/** The input size when the model does not state one. */
+const DEFAULT_DET_SIZE = 1280;
 export const DET_CONF = 0.25;
 const MAX_OVERLAP = 0.4;
 const MAX_CELLS = 1500;
@@ -39,20 +42,26 @@ export async function detectCells(detectorUrl: string, classifierUrl: string, ph
     img.src = photoUrl;
     await img.decode();
 
-    const r = DET_SIZE / Math.max(width, height);
+    const [ort, s] = await Promise.all([loadOrt(), session(detectorUrl)]);
+    // The square the model was exported for: [1, 3, size, size].
+    const meta = s.inputMetadata[0];
+    const side = meta?.isTensor ? meta.shape[2] : undefined;
+    const size = typeof side === 'number' && side > 0 ? side : DEFAULT_DET_SIZE;
+
+    const r = size / Math.max(width, height);
     const nw = Math.round(width * r);
     const nh = Math.round(height * r);
-    const left = Math.round((DET_SIZE - nw) / 2 - 0.1);
-    const top = Math.round((DET_SIZE - nh) / 2 - 0.1);
+    const left = Math.round((size - nw) / 2 - 0.1);
+    const top = Math.round((size - nh) / 2 - 0.1);
     const canvas = document.createElement('canvas');
-    canvas.width = DET_SIZE;
-    canvas.height = DET_SIZE;
+    canvas.width = size;
+    canvas.height = size;
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.fillStyle = 'rgb(114, 114, 114)';
-    ctx.fillRect(0, 0, DET_SIZE, DET_SIZE);
+    ctx.fillRect(0, 0, size, size);
     ctx.drawImage(img, left, top, nw, nh);
-    const rgba = ctx.getImageData(0, 0, DET_SIZE, DET_SIZE).data;
-    const plane = DET_SIZE * DET_SIZE;
+    const rgba = ctx.getImageData(0, 0, size, size).data;
+    const plane = size * size;
     const input = new Float32Array(plane * 3);
     for (let p = 0, j = 0; p < plane; p++, j += 4) {
         input[p] = rgba[j] / 255;
@@ -60,8 +69,7 @@ export async function detectCells(detectorUrl: string, classifierUrl: string, ph
         input[2 * plane + p] = rgba[j + 2] / 255;
     }
 
-    const [ort, s] = await Promise.all([loadOrt(), session(detectorUrl)]);
-    const res = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', input, [1, 3, DET_SIZE, DET_SIZE]) });
+    const res = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', input, [1, 3, size, size]) });
     const out = res[s.outputNames[0]].data as Float32Array;
     const n = out.length / 5;
 
