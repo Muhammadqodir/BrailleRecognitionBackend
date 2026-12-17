@@ -297,6 +297,47 @@ class AdminPagesTest extends TestCase
             );
     }
 
+    public function test_dashboard_follows_the_whats_new_stories(): void
+    {
+        [$a, $b, $c, $d] = User::factory()->count(4)->create()->all();
+        $id = '2026-12-documents';
+        $shown = ['id' => $id, 'stories' => 6];
+
+        // Watched to the end and rated; the store page opened.
+        $this->event($a, 'whats_new_shown', $shown, 'en-US', 'ios', now()->subDays(2));
+        $this->event($a, 'whats_new_closed', ['id' => $id, 'how' => 'rate', 'story' => 'rate', 'seen' => 6], 'en-US', 'ios', now()->subDays(2));
+        $this->event($a, 'rate_app_opened', ['source' => 'whats_new'], 'en-US', 'ios', now()->subDays(2));
+        // Closed on the third story.
+        $this->event($b, 'whats_new_shown', $shown, 'pt-BR', 'android', now()->subDays(1));
+        $this->event($b, 'whats_new_closed', ['id' => $id, 'how' => 'close', 'story' => 'pdf', 'seen' => 3], 'pt-BR', 'android', now()->subDays(1));
+        // Said not now at the end.
+        $this->event($c, 'whats_new_shown', $shown, 'en-US', 'android', now()->subDays(1));
+        $this->event($c, 'whats_new_closed', ['id' => $id, 'how' => 'later', 'story' => 'rate', 'seen' => 6], 'en-US', 'android', now()->subDays(1));
+        // Left the app with them open; and a rating from the profile, not counted.
+        $this->event($d, 'whats_new_shown', $shown, 'en-US', 'android', now()->subDays(1));
+        $this->event($d, 'rate_app_opened', ['source' => 'profile'], 'en-US', 'android', now()->subDays(1));
+
+        $this->actingAs($this->admin, 'admin')->get(route('admin.dashboard', ['range' => '30d']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('whatsNew', 1)
+                ->where('whatsNew.0.id', $id)
+                ->where('whatsNew.0.shown', 4)
+                ->where('whatsNew.0.platforms', [['key' => 'ios', 'count' => 1], ['key' => 'android', 'count' => 3]])
+                ->where('whatsNew.0.reached.0', ['key' => 'A big update is here', 'count' => 4])
+                ->where('whatsNew.0.reached.2', ['key' => 'Share as a PDF', 'count' => 3])
+                ->where('whatsNew.0.reached.3', ['key' => 'Crop and straighten', 'count' => 2])
+                ->where('whatsNew.0.reached.5.count', 2)
+                ->where('whatsNew.0.how', [
+                    ['key' => 'rate', 'count' => 1], ['key' => 'later', 'count' => 1], ['key' => 'close', 'count' => 1],
+                    ['key' => 'swipe', 'count' => 0], ['key' => 'back', 'count' => 0], ['key' => 'none', 'count' => 1],
+                ])
+                ->where('whatsNew.0.rated', 1)
+                ->where('whatsNew.0.storeOpened', 1)
+                ->where('whatsNew.0.leftAt', [['key' => 'pdf', 'count' => 1]])
+            );
+    }
+
     public function test_dashboard_says_why_the_paywall_plans_did_not_load(): void
     {
         $this->travelTo(Carbon::parse('2026-11-19 12:00:00'));

@@ -10,6 +10,7 @@ import { GrowthChart, type GrowthPoint } from '@/components/dashboard/growth-cha
 import { KpiCard, type Kpi } from '@/components/dashboard/kpi-card';
 import { PeriodPicker, type PeriodInfo } from '@/components/dashboard/period-picker';
 import { PaywallFunnel, type PaywallPlatform } from '@/components/dashboard/paywall-funnel';
+import { WhatsNew, type WhatsNewRelease } from '@/components/dashboard/whats-new';
 import { StoreFunnel, type FunnelData } from '@/components/dashboard/store-funnel';
 import { TranslationVolume, type TranslationVolumeData } from '@/components/dashboard/translation-volume';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -60,6 +61,7 @@ interface DashboardProps {
     newUsersBy: NewUsersBy;
     funnel: FunnelData;
     paywall: PaywallPlatform[];
+    whatsNew: WhatsNewRelease[];
     customers: CustomersData;
     brailleLanguages: LanguageRow[];
     subscriptionEvents: SubscriptionEvent[];
@@ -93,7 +95,7 @@ function timeAgo(iso: string): string {
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export default function Dashboard({ period, kpis, growth, translationVolume, countries, newUsersBy, funnel, paywall, customers, brailleLanguages, subscriptionEvents, recentUsers }: DashboardProps) {
+export default function Dashboard({ period, kpis, growth, translationVolume, countries, newUsersBy, funnel, paywall, whatsNew, customers, brailleLanguages, subscriptionEvents, recentUsers }: DashboardProps) {
     const { routes } = usePage<SharedProps>().props;
     const [loading, setLoading] = useState(false);
     const buckets = growth.map((point) => point.date);
@@ -147,6 +149,8 @@ export default function Dashboard({ period, kpis, growth, translationVolume, cou
                 <StoreFunnel data={funnel} period={period} />
 
                 <PaywallFunnel data={paywall} />
+
+                <WhatsNew data={whatsNew} />
 
                 <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
                     <Card>
