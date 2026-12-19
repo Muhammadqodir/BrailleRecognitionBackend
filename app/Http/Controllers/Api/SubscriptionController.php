@@ -97,7 +97,7 @@ class SubscriptionController extends Controller
             // own page read before they will pay for it. Clients back to
             // 3.1.0 only read can_translate, so they get the free scans too.
             'can_translate' => $isPremium || $freeLeft > 0,
-            'free_limit' => (int) config('services.revenuecat.free_scans', 5),
+            'free_limit' => \App\Support\FreeScans::limit(),
             'free_left' => $freeLeft,
         ];
     }

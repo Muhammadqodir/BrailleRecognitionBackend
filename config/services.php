@@ -79,6 +79,14 @@ return [
         // Photo translations anyone gets before the paywall, per account. A
         // scan that found no braille does not use one.
         'free_scans' => (int) env('FREE_SCANS', 5),
+        // A dated window with more free scans (World Braille Day event).
+        // Outside from..to, or with count 0, free_scans applies. Times are
+        // ISO 8601 with an offset; see App\Support\FreeScans.
+        'free_scans_promo' => [
+            'count' => (int) env('FREE_SCANS_PROMO', 0),
+            'from' => env('FREE_SCANS_PROMO_FROM', ''),
+            'to' => env('FREE_SCANS_PROMO_TO', ''),
+        ],
     ],
 
     /*

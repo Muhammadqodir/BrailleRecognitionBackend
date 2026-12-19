@@ -53,4 +53,38 @@ class FreeScansTest extends TestCase
             ->assertJsonPath('data.free_left', 0)
             ->assertJsonPath('data.can_translate', false);
     }
+
+    public function test_braille_day_window_raises_the_limit_and_then_closes(): void
+    {
+        config([
+            'services.revenuecat.free_scans' => 3,
+            'services.revenuecat.free_scans_promo' => [
+                'count' => 10,
+                'from' => '2027-01-03T11:00:00Z',
+                'to' => '2027-01-12T10:00:00Z',
+            ],
+        ]);
+        $user = User::factory()->create();
+        foreach (['a', 'b', 'c', 'd'] as $text) {
+            $user->translations()->create(['lang' => 'EN', 'result' => $text]);
+        }
+
+        $this->travelTo('2027-01-02T12:00:00Z');
+        $this->actingAs($user, 'sanctum')->getJson('/api/subscription')
+            ->assertJsonPath('data.free_limit', 3)
+            ->assertJsonPath('data.free_left', 0)
+            ->assertJsonPath('data.can_translate', false);
+
+        $this->travelTo('2027-01-04T05:00:00Z');
+        $this->actingAs($user, 'sanctum')->getJson('/api/subscription')
+            ->assertJsonPath('data.free_limit', 10)
+            ->assertJsonPath('data.free_left', 6)
+            ->assertJsonPath('data.can_translate', true);
+
+        // Afterwards the scans used in the window still count.
+        $this->travelTo('2027-01-12T10:00:01Z');
+        $this->actingAs($user, 'sanctum')->getJson('/api/subscription')
+            ->assertJsonPath('data.free_limit', 3)
+            ->assertJsonPath('data.free_left', 0);
+    }
 }

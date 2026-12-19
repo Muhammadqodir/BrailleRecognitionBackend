@@ -129,7 +129,7 @@ class User extends Authenticatable
             ->whereRaw("TRIM(result) <> ''")
             ->count();
 
-        return max(0, (int) config('services.revenuecat.free_scans', 5) - $used);
+        return max(0, \App\Support\FreeScans::limit() - $used);
     }
 
     public function isAnonymous(): bool
