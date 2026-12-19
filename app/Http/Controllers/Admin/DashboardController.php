@@ -12,6 +12,7 @@ use App\Support\PaywallFunnel;
 use App\Support\Period;
 use App\Support\Purchases;
 use App\Support\Sql;
+use App\Support\StoreRanks;
 use App\Support\WhatsNewStories;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -48,6 +49,7 @@ class DashboardController extends Controller
             'countries' => $this->countries($period, $previous, $purchases),
             'newUsersBy' => $this->newUsersBy($period, $previous),
             'funnel' => $this->funnel($period, $purchases),
+            'storeRanks' => StoreRanks::between($period),
             'paywall' => PaywallFunnel::between($period),
             'whatsNew' => WhatsNewStories::between($period),
             'customers' => Customers::portrait($purchases, $period),

@@ -1,0 +1,198 @@
+{
+ "date": "2026-12-08",
+ "checked_at": "2026-12-08T12:00:00+00:00",
+ "rows": [
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille translator",
+   "rank": 5,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille translate",
+   "rank": 5,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "translate braille",
+   "rank": 3,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille scanner",
+   "rank": 2,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille ai",
+   "rank": 1,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille reader",
+   "rank": 2,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille recognition",
+   "rank": 1,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "read braille",
+   "rank": 9,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille to english",
+   "rank": 21,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "text to braille",
+   "rank": 31,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille to text",
+   "rank": 43,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille alphabet",
+   "rank": 26,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "learn braille",
+   "rank": 60,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille keyboard",
+   "rank": 74,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "us",
+   "keyword": "braille",
+   "rank": null,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "google_play",
+   "country": "us",
+   "keyword": "braille scanner",
+   "rank": 1,
+   "source": "web",
+   "top": []
+  },
+  {
+   "store": "google_play",
+   "country": "us",
+   "keyword": "braille ai",
+   "rank": 1,
+   "source": "web",
+   "top": []
+  },
+  {
+   "store": "google_play",
+   "country": "us",
+   "keyword": "braille translator",
+   "rank": 2,
+   "source": "web",
+   "top": []
+  },
+  {
+   "store": "google_play",
+   "country": "us",
+   "keyword": "braille translate",
+   "rank": 2,
+   "source": "web",
+   "top": []
+  },
+  {
+   "store": "google_play",
+   "country": "us",
+   "keyword": "braille",
+   "rank": 9,
+   "source": "web",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "gb",
+   "keyword": "braille translator",
+   "rank": 2,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "au",
+   "keyword": "braille translator",
+   "rank": 2,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "ca",
+   "keyword": "braille translator",
+   "rank": 3,
+   "source": "api",
+   "top": []
+  },
+  {
+   "store": "app_store",
+   "country": "in",
+   "keyword": "braille translator",
+   "rank": 1,
+   "source": "api",
+   "top": []
+  }
+ ]
+}

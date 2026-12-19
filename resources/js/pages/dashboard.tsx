@@ -12,6 +12,7 @@ import { PeriodPicker, type PeriodInfo } from '@/components/dashboard/period-pic
 import { PaywallFunnel, type PaywallPlatform } from '@/components/dashboard/paywall-funnel';
 import { WhatsNew, type WhatsNewRelease } from '@/components/dashboard/whats-new';
 import { StoreFunnel, type FunnelData } from '@/components/dashboard/store-funnel';
+import { StoreRanks, type StoreRanksData } from '@/components/dashboard/store-ranks';
 import { TranslationVolume, type TranslationVolumeData } from '@/components/dashboard/translation-volume';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +61,7 @@ interface DashboardProps {
     countries: CountriesData;
     newUsersBy: NewUsersBy;
     funnel: FunnelData;
+    storeRanks: StoreRanksData;
     paywall: PaywallPlatform[];
     whatsNew: WhatsNewRelease[];
     customers: CustomersData;
@@ -95,7 +97,7 @@ function timeAgo(iso: string): string {
     return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export default function Dashboard({ period, kpis, growth, translationVolume, countries, newUsersBy, funnel, paywall, whatsNew, customers, brailleLanguages, subscriptionEvents, recentUsers }: DashboardProps) {
+export default function Dashboard({ period, kpis, growth, translationVolume, countries, newUsersBy, funnel, storeRanks, paywall, whatsNew, customers, brailleLanguages, subscriptionEvents, recentUsers }: DashboardProps) {
     const { routes } = usePage<SharedProps>().props;
     const [loading, setLoading] = useState(false);
     const buckets = growth.map((point) => point.date);
@@ -147,6 +149,8 @@ export default function Dashboard({ period, kpis, growth, translationVolume, cou
                 </div>
 
                 <StoreFunnel data={funnel} period={period} />
+
+                <StoreRanks data={storeRanks} />
 
                 <PaywallFunnel data={paywall} />
 

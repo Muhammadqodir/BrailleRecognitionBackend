@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\AppConfigController;
 use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\RevenueCatWebhookController;
 use App\Http\Controllers\Api\ScanAttemptController;
+use App\Http\Controllers\Api\StoreRankController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\TranslationController;
 use Illuminate\Support\Facades\Route;
@@ -115,6 +116,18 @@ Route::post('/events', [AnalyticsController::class, 'store'])
 |
 */
 Route::post('/webhooks/revenuecat', [RevenueCatWebhookController::class, 'handle']);
+
+/*
+|--------------------------------------------------------------------------
+| Store search positions
+|--------------------------------------------------------------------------
+|
+| Posted once a day by tools/rank-tracker/ranks.py on the US server, with
+| the shared token checked inside the controller.
+|
+*/
+Route::post('/internal/store-ranks', [StoreRankController::class, 'store'])
+    ->middleware('throttle:auth');
 
 /*
 |--------------------------------------------------------------------------

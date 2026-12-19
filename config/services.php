@@ -63,6 +63,12 @@ return [
     ],
 
 
+    // tools/rank-tracker/ranks.py posts daily store search positions with this
+    // bearer token (POST /api/internal/store-ranks). Empty = endpoint closed.
+    'rank_tracker' => [
+        'token' => env('RANK_TRACKER_TOKEN', ''),
+    ],
+
     'revenuecat' => [
         // Secret (sk_) key — server-side only. The app ships the public key.
         'secret_key' => env('REVENUECAT_SECRET_KEY', ''),
