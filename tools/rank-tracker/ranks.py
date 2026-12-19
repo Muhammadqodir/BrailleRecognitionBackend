@@ -122,12 +122,22 @@ def play(term, country):
     return rank, "web", top
 
 
+SKIP = re.compile(r"^(Contains ads|In-app purchases|Install|Free|Editors' Choice|Everyone|Teen|Mature 17\+|Rated for \S+|[\d.,]+\s*(star|K|M|B)?\+?)$", re.I)
+
+
 def play_name(page, pkg):
-    # Card text after the link: the first <span> with a title-like string.
+    """Title of the card that links to pkg: vWM94c in the big first card,
+    DdYX5 in list cards, otherwise the first text that is not a badge."""
     i = page.find(f"/store/apps/details?id={pkg}")
-    chunk = page[i:i + 4000]
-    m = re.search(r'<span class="[^"]*">([^<]{2,80})</span>', chunk)
-    return html.unescape(m.group(1)) if m else ""
+    chunk = page[i:i + 6000]
+    m = re.search(r'class="(?:vWM94c|DdYX5)"[^>]*>([^<]{1,120})<', chunk)
+    if m:
+        return html.unescape(m.group(1))
+    for m in re.finditer(r'<span[^>]*>([^<]{2,120})</span>', chunk):
+        text = html.unescape(m.group(1)).strip()
+        if not SKIP.match(text):
+            return text
+    return ""
 
 
 def load_env(path="/etc/rank-tracker.env"):
