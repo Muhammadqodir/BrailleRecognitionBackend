@@ -36,7 +36,10 @@ const PLACEMENT = {
         name: "Home card",
         note: "Shown once someone has a scan; ✕ hides it for good",
     },
-    profile: { name: "Profile card", note: "Always there, under Account" },
+    profile: {
+        name: "Profile card",
+        note: "Under Account; English and Spanish users only",
+    },
 } as const;
 
 const PLATFORM = {

@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * How the app sends people to Brailloo, our learn-braille app: the home card
  * (shown once someone has a scan, closed for good with its ✕) and the card in
- * Profile, both opening Brailloo's store page. From the app's own events,
+ * Profile, both opening Brailloo's store page. The app shows both only to
+ * people who use English or Spanish (app, phone or braille they read). From the app's own events,
  * from 4.9.1:
  *
  *   brailloo_offered    {placement: home}           the home card shown
