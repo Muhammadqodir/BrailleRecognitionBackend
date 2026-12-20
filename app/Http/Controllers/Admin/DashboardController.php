@@ -14,6 +14,7 @@ use App\Support\Purchases;
 use App\Support\Sql;
 use App\Support\StoreRanks;
 use App\Support\WhatsNewStories;
+use App\Support\BraillooPromo;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -52,6 +53,7 @@ class DashboardController extends Controller
             'storeRanks' => StoreRanks::between($period),
             'paywall' => PaywallFunnel::between($period),
             'whatsNew' => WhatsNewStories::between($period),
+            'brailloo' => BraillooPromo::between($period),
             'customers' => Customers::portrait($purchases, $period),
             'brailleLanguages' => $this->brailleLanguages($period),
             'subscriptionEvents' => $this->recentSubscriptionEvents(),

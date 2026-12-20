@@ -338,6 +338,36 @@ class AdminPagesTest extends TestCase
             );
     }
 
+    public function test_dashboard_counts_taps_on_the_brailloo_cards(): void
+    {
+        [$a, $b, $c] = User::factory()->count(3)->create()->all();
+
+        // Saw the home card and tapped it twice; then once more from Profile.
+        $this->event($a, 'brailloo_offered', ['placement' => 'home'], 'en-US', 'ios', now()->subDays(2));
+        $this->event($a, 'brailloo_opened', ['placement' => 'home'], 'en-US', 'ios', now()->subDays(2));
+        $this->event($a, 'brailloo_opened', ['placement' => 'home'], 'en-US', 'ios', now()->subDays(2));
+        $this->event($a, 'brailloo_opened', ['placement' => 'profile'], 'en-US', 'ios', now()->subDays(1));
+        // Saw the home card and closed it.
+        $this->event($b, 'brailloo_offered', ['placement' => 'home'], 'en-GB', 'android', now()->subDays(1));
+        $this->event($b, 'brailloo_dismissed', ['placement' => 'home'], 'en-GB', 'android', now()->subDays(1));
+        // Only from Profile.
+        $this->event($c, 'brailloo_opened', ['placement' => 'profile'], 'de-DE', 'android', now()->subDays(1));
+
+        $this->actingAs($this->admin, 'admin')->get(route('admin.dashboard', ['range' => '30d']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('brailloo.taps', 4)
+                ->where('brailloo.people', 2)
+                ->where('brailloo.placements', [
+                    ['key' => 'home', 'offered' => 2, 'dismissed' => 1, 'taps' => 2, 'people' => 1],
+                    ['key' => 'profile', 'offered' => null, 'dismissed' => null, 'taps' => 2, 'people' => 2],
+                ])
+                ->where('brailloo.platforms', [['key' => 'ios', 'count' => 3], ['key' => 'android', 'count' => 1]])
+                ->where('brailloo.bucket', 'day')
+                ->where('brailloo.days', fn ($days) => collect($days)->sum('count') === 4 && count($days) === 30)
+            );
+    }
+
     public function test_dashboard_says_why_the_paywall_plans_did_not_load(): void
     {
         $this->travelTo(Carbon::parse('2026-11-19 12:00:00'));
