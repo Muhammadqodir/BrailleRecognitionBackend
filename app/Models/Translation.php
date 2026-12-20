@@ -15,6 +15,7 @@ class Translation extends Model
     protected $fillable = [
         'user_id', 'result_braille', 'result', 'result_json',
         'input_file', 'result_marked', 'lang', 'is_fav', 'rating', 'legacy_id',
+        'onboarding',
     ];
 
     protected $hidden = ['legacy_id'];
@@ -23,6 +24,7 @@ class Translation extends Model
     {
         return [
             'is_fav' => 'boolean',
+            'onboarding' => 'boolean',
             'rating' => 'integer',
             'hidden_at' => 'datetime',
         ];

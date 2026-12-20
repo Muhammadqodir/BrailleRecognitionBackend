@@ -95,8 +95,15 @@ class TranslationController extends Controller
             'result_marked' => ['nullable', 'string', 'max:255'],
             'lang' => ['required', 'string', 'max:8'],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg', 'max:8192'],
+            'onboarding' => ['sometimes', 'boolean'],
         ]);
         unset($validated['image']);
+
+        // The scan from onboarding's "Try it on your own page" is free, once
+        // per phone: a reinstall, or a client that sends the flag every time,
+        // gets it only while no earlier onboarding scan has read anything.
+        $validated['onboarding'] = $request->boolean('onboarding')
+            && !$request->user()->readScans()->where('onboarding', true)->exists();
 
         if ($request->hasFile('image')) {
             $path = $request->file('image')->storeAs(

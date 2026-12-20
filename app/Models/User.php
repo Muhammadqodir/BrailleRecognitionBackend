@@ -118,18 +118,26 @@ class User extends Authenticatable
      */
     public function freeScansLeft(): int
     {
+        $used = $this->readScans()->where('onboarding', false)->count();
+
+        return max(0, \App\Support\FreeScans::limit() - $used);
+    }
+
+    /**
+     * Scans that found braille, by this account and every other account of
+     * the same phone (so reinstalling is not a way to more free scans).
+     */
+    public function readScans(): \Illuminate\Database\Eloquent\Builder
+    {
         $owners = [$this->id];
         if (!empty($this->device_id)) {
             $owners = static::where('device_id', $this->device_id)
                 ->pluck('id')->push($this->id)->unique()->all();
         }
 
-        $used = Translation::whereIn('user_id', $owners)
+        return Translation::whereIn('user_id', $owners)
             ->whereNotNull('result')
-            ->whereRaw("TRIM(result) <> ''")
-            ->count();
-
-        return max(0, \App\Support\FreeScans::limit() - $used);
+            ->whereRaw("TRIM(result) <> ''");
     }
 
     public function isAnonymous(): bool

@@ -87,4 +87,37 @@ class FreeScansTest extends TestCase
             ->assertJsonPath('data.free_limit', 3)
             ->assertJsonPath('data.free_left', 0);
     }
+
+    public function test_the_onboarding_scan_is_free_once_per_phone(): void
+    {
+        $user = User::factory()->create(['device_id' => 'phone-1']);
+        $this->actingAs($user, 'sanctum');
+
+        $this->postJson('/api/translations', ['lang' => 'EN', 'result' => 'first', 'onboarding' => true])
+            ->assertCreated()->assertJsonPath('data.onboarding', true);
+        $this->getJson('/api/subscription')->assertJsonPath('data.free_left', 5);
+
+        // Sending the flag again does not make a second one free.
+        $this->postJson('/api/translations', ['lang' => 'EN', 'result' => 'second', 'onboarding' => true])
+            ->assertJsonPath('data.onboarding', false);
+        $this->getJson('/api/subscription')->assertJsonPath('data.free_left', 4);
+
+        // Nor does a reinstall on the same phone (a new anonymous account).
+        $again = User::factory()->create(['device_id' => 'phone-1']);
+        $this->actingAs($again, 'sanctum')
+            ->postJson('/api/translations', ['lang' => 'EN', 'result' => 'third', 'onboarding' => true])
+            ->assertJsonPath('data.onboarding', false);
+        $this->getJson('/api/subscription')->assertJsonPath('data.free_left', 3);
+    }
+
+    public function test_an_onboarding_scan_that_read_nothing_leaves_the_free_one(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user, 'sanctum');
+
+        $this->postJson('/api/translations', ['lang' => 'EN', 'result' => '', 'onboarding' => true]);
+        $this->postJson('/api/translations', ['lang' => 'EN', 'result' => 'read', 'onboarding' => true])
+            ->assertJsonPath('data.onboarding', true);
+        $this->getJson('/api/subscription')->assertJsonPath('data.free_left', 5);
+    }
 }
