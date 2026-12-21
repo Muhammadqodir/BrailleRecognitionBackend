@@ -1180,10 +1180,10 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             <span>
                 Test <span className="font-medium text-foreground tabular-nums">{stats.test.done}</span> / {total(stats.test)}
             </span>
-            <span>
+            <span title="Phone scans labeled and old-set pages reviewed today">
                 Today <span className="font-medium text-foreground tabular-nums">{stats.today}</span>
             </span>
-            <span>
+            <span title="Cells you labeled on phone scans · time spent labeling and reviewing">
                 <span className="font-medium text-foreground tabular-nums">{stats.cells.toLocaleString()}</span> cells · {formatHours(stats.seconds)}
             </span>
             {page && (

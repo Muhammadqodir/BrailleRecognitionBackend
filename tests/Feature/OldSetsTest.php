@@ -99,9 +99,11 @@ class OldSetsTest extends TestCase
         // The daily queue job runs past them.
         $this->artisan('labels:queue')->expectsOutputToContain('Added 0 pages, re-scored 0.')->assertSuccessful();
 
-        // The labeling page's own counts are the phone scans' only.
+        // The queue's progress and labeled cells are the phone scans' only...
         $this->actingAs($admin, 'admin')->get(route('admin.labeling'))
-            ->assertInertia(fn (Assert $p) => $p->where('stats.train.done', 0)->where('stats.cells', 0)->where('startId', null));
+            ->assertInertia(fn (Assert $p) => $p->where('stats.train.done', 0)->where('stats.cells', 0)->where('startId', null)
+                // ...but reviewing them is work: its time and the page checked today count.
+                ->where('stats.seconds', 5)->where('stats.today', 1));
 
         // The usual export leaves them out; --old writes them under their own names, benchmarks by name.
         $this->artisan('labels:export', ['dir' => "{$this->tmp}/hl"])->expectsOutputToContain('"train":0,"val":0,"test":0')->assertSuccessful();

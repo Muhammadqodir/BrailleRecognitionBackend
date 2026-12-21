@@ -294,10 +294,16 @@ class LabelingController extends Controller
             ->value('id');
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Progress of the labeling queue (phone scans; the old sets came
+     * labeled, so their cells are not counted as work), and the time spent:
+     * labeling plus reviewing the old sets' pages. Today counts phone pages
+     * labeled and old pages checked (saved or skipped) today.
+     *
+     * @return array<string, mixed>
+     */
     private function stats(): array
     {
-        // The labeling work on phone scans; the old sets came labeled.
         $rows = LabelPage::query()
             ->where('source', 'phone')
             ->selectRaw('split, status, COUNT(*) as pages, SUM(seconds) as seconds')
@@ -316,8 +322,9 @@ class LabelingController extends Controller
             'train' => ['todo' => $count('train', 'todo'), 'done' => $count('train', 'done'), 'skipped' => $count('train', 'skipped')],
             'test' => ['todo' => $count('test', 'todo'), 'done' => $count('test', 'done'), 'skipped' => $count('test', 'skipped')],
             'cells' => $cells,
-            'seconds' => (int) $rows->sum('seconds'),
-            'today' => LabelPage::query()->where('source', 'phone')->where('status', 'done')->where('labeled_at', '>=', now()->startOfDay())->count(),
+            'seconds' => (int) LabelPage::query()->sum('seconds'),
+            'today' => LabelPage::query()->where('labeled_at', '>=', now()->startOfDay())
+                ->where(fn ($q) => $q->where('status', 'done')->orWhere('source', '!=', 'phone'))->count(),
         ];
     }
 }
