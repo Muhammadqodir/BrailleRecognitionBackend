@@ -2,6 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Check, ChevronDown, Crop, Eye, EyeOff, Keyboard, LoaderCircle, Maximize, Redo2, RotateCw, ScanSearch, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { ORIGIN_LABELS, SOURCE_LABELS } from '@/components/dataset/columns';
 import { DotPad, Loupe } from '@/components/labeling/cell-panel';
 import {
     boxOf,
@@ -60,12 +61,16 @@ interface LabelingProps {
 
 interface PageData {
     id: number;
-    translation_id: number;
+    /** null for a page of an old set (2025 app scans, AngelinaDataset, DSBI): it came labeled, with a photo of its own. */
+    translation_id: number | null;
+    source: 'phone' | 'app_2025' | 'angelina' | 'dsbi';
+    origin: string | null;
+    stem: string | null;
     photo_url: string | null;
     /** The photo's own size, unturned: model cells and suggestions are in it. */
     width: number;
     height: number;
-    split: 'train' | 'test';
+    split: 'train' | 'val' | 'test';
     status: 'todo' | 'done' | 'skipped';
     skip_reason: string | null;
     tags: string[];
@@ -1087,6 +1092,11 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             </span>
             {page && (
                 <span className="ml-auto flex items-center gap-1.5">
+                    {page.translation_id === null && (
+                        <Badge variant="outline" title="A page of an old set: it came labeled; fixes saved here go into labels:export --old">
+                            {page.origin ? (ORIGIN_LABELS[page.origin] ?? page.origin) : 'Old set'}
+                        </Badge>
+                    )}
                     {page.split === 'test' && (
                         <Badge variant="secondary" title="Test pages are never trained on: they measure the model on people it has not seen">
                             Test page
@@ -1116,8 +1126,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                                   : 'New model failed: phone cells'}
                         </Badge>
                     )}
-                    <span>
-                        Page #{page.id} · scan {page.translation_id}
+                    <span className="max-w-80 truncate" title={page.stem ?? undefined}>
+                        Page #{page.id} · {page.translation_id !== null ? `scan ${page.translation_id}` : `${SOURCE_LABELS[page.source]} · ${page.stem}`}
                     </span>
                 </span>
             )}
@@ -1477,7 +1487,11 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                                             </div>
                                             <p className="rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{reading ? reading.text || '(nothing)' : page.text?.trim() || '(nothing)'}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                {reading ? `The cells as they are now, read as ${languageName(lang)}.` : 'What the phone read. Read shows the cells as they are now.'}
+                                                {reading
+                                                    ? `The cells as they are now, read as ${languageName(lang)}.`
+                                                    : page.translation_id === null
+                                                      ? 'Read shows the cells as text.'
+                                                      : 'What the phone read. Read shows the cells as they are now.'}
                                             </p>
                                         </>
                                     ) : (

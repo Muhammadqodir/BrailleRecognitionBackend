@@ -6,7 +6,7 @@ import { COLORS } from '@/components/labeling/editor';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-import type { DatasetRow } from './columns';
+import { pageSubtitle, SOURCE_LABELS, type DatasetRow } from './columns';
 
 interface PreviewData {
     photo_url: string | null;
@@ -53,7 +53,7 @@ export function PagePreviewDialog({ row, pageUrl, onClose, onEdit }: { row: Data
             <DialogContent className="flex max-h-[92vh] flex-col gap-3 sm:max-w-5xl">
                 <DialogHeader>
                     <DialogTitle>
-                        Page #{row?.id} · scan {row?.translation_id}
+                        Page #{row?.id} · {row && (row.translation_id !== null ? pageSubtitle(row) : `${SOURCE_LABELS[row.source]} · ${row.stem}`)}
                     </DialogTitle>
                     <DialogDescription>
                         {data

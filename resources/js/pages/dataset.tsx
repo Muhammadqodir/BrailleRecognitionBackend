@@ -8,8 +8,9 @@ import { DataTableFacetedFilter } from '@/components/data-table/data-table-facet
 import { FilterBar } from '@/components/data-table/filter-bar';
 import { TableSearch } from '@/components/data-table/table-search';
 import { useDataTable } from '@/components/data-table/use-data-table';
-import { getDatasetColumns, STATUS_LABELS, TAG_LABELS, type DatasetRow } from '@/components/dataset/columns';
+import { getDatasetColumns, SOURCE_LABELS, STATUS_LABELS, TAG_LABELS, type DatasetRow, type DatasetSource } from '@/components/dataset/columns';
 import { PagePreviewDialog } from '@/components/dataset/page-preview-dialog';
+import { TrainingSummary, type SetFilter, type TrainingGroup } from '@/components/dataset/training-summary';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useRefreshOnReturn } from '@/hooks/use-refresh-on-return';
@@ -20,6 +21,8 @@ import type { Paginated, SharedProps } from '@/types';
 interface DatasetFilters {
     search: number | null;
     split: string[];
+    source: string[];
+    origin: string[];
     status: string[];
     tag: string[];
     sort: string;
@@ -30,16 +33,18 @@ interface DatasetFilters {
 interface DatasetProps {
     pages: Paginated<DatasetRow>;
     splitCounts: Record<string, number>;
+    sourceCounts: Record<string, number>;
+    training: TrainingGroup[];
     statusCounts: Record<string, number>;
     tagCounts: Record<string, number>;
     tagNames: string[];
     filters: DatasetFilters;
 }
 
-export default function Dataset({ pages, splitCounts, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
+export default function Dataset({ pages, splitCounts, sourceCounts, training, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
     const { routes } = usePage<SharedProps>().props;
     // The editor opens in its own tab; coming back shows the page's new status.
-    const refreshOnReturn = useRefreshOnReturn(['pages', 'statusCounts', 'tagCounts']);
+    const refreshOnReturn = useRefreshOnReturn(['pages', 'statusCounts', 'tagCounts', 'training']);
     const openEditor = (id: number) => {
         refreshOnReturn();
         window.open(`${routes.labeling}?page=${id}`, '_blank', 'noopener');
@@ -91,12 +96,20 @@ export default function Dataset({ pages, splitCounts, statusCounts, tagCounts, t
 
     const table = useDataTable(columns, rows, (row) => String(row.id));
     const selected = table.getSelectedRowModel().rows.map((r) => r.original.id);
-    const isFiltered = filters.search !== null || filters.split.length > 0 || filters.status.length > 0 || filters.tag.length > 0;
+    const isFiltered =
+        filters.search !== null || filters.split.length > 0 || filters.source.length > 0 || filters.origin.length > 0 || filters.status.length > 0 || filters.tag.length > 0;
+
+    // A set in the summary is a combination of filters; it is lit when exactly those are on.
+    const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((v) => b.includes(v));
+    const setActive = (f: SetFilter) =>
+        same(f.source, filters.source) && same(f.origin, filters.origin) && same(f.split, filters.split) && same(f.status, filters.status) && filters.tag.length === 0 && filters.search === null;
+    const selectSet = (f: SetFilter) =>
+        navigate(setActive(f) ? { source: [], origin: [], split: [], status: [], page: undefined } : { source: [], origin: [], split: [], status: [], tag: [], search: undefined, ...f, page: undefined });
 
     return (
         <DashboardLayout
             title="Dataset"
-            description="Every page in the labeling queue"
+            description="Everything the models train and are tested on"
             flush
             actions={
                 <TableSearch
@@ -120,10 +133,16 @@ export default function Dataset({ pages, splitCounts, statusCounts, tagCounts, t
                     }
                     csv={{
                         filename: 'dataset.csv',
-                        header: ['Page', 'Scan', 'Split', 'Status', 'Skip reason', 'Tags', 'Cells', 'Phone cells', 'Seconds', 'Labeled at'],
-                        row: (r) => [r.id, r.translation_id, r.split, r.status, r.skip_reason, r.tags.join(' '), r.cells, r.model_cells, r.seconds, r.labeled_at],
+                        header: ['Page', 'Scan', 'Source', 'Set', 'File', 'Split', 'Status', 'Skip reason', 'Tags', 'Cells', 'Phone cells', 'Seconds', 'Labeled at'],
+                        row: (r) => [r.id, r.translation_id, r.source, r.origin, r.stem, r.split, r.status, r.skip_reason, r.tags.join(' '), r.cells, r.model_cells, r.seconds, r.labeled_at],
                     }}
                 >
+                    <DataTableFacetedFilter
+                        title="Source"
+                        selected={filters.source}
+                        onChange={(values) => navigate({ source: values, origin: [], page: undefined })}
+                        options={(Object.keys(SOURCE_LABELS) as DatasetSource[]).map((s) => ({ label: SOURCE_LABELS[s], value: s, count: sourceCounts[s] ?? 0 }))}
+                    />
                     <DataTableFacetedFilter
                         title="Status"
                         selected={filters.status}
@@ -136,6 +155,7 @@ export default function Dataset({ pages, splitCounts, statusCounts, tagCounts, t
                         onChange={(values) => navigate({ split: values, page: undefined })}
                         options={[
                             { label: 'Train', value: 'train', count: splitCounts.train ?? 0 },
+                            { label: 'Val (old sets)', value: 'val', count: splitCounts.val ?? 0 },
                             { label: 'Test', value: 'test', count: splitCounts.test ?? 0 },
                         ]}
                     />
@@ -177,6 +197,7 @@ export default function Dataset({ pages, splitCounts, statusCounts, tagCounts, t
             }
         >
             <Head title="Dataset" />
+            <TrainingSummary groups={training} active={setActive} onSelect={selectSet} />
 
             <DataTable
                 table={table}

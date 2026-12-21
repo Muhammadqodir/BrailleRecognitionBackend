@@ -3,10 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\LabelPage;
-use App\Support\LabelQueue;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Writes the labeled pages out for training, in the layout of the
@@ -15,31 +13,39 @@ use Illuminate\Support\Facades\Storage;
  *
  *   <dir>/det/{images,labels,patterns}/{train,val}/<stem>.*
  *   <dir>/bench/human_test/{images,patterns}/<stem>.*   test-split pages, never trained on
+ *
+ * With --old it writes the old sets instead, in the same layout under their
+ * own stems (what det_keep.zip and bench.zip held, with any fixes made since
+ * on the labeling page): old_train and old_val pages into det/{train,val},
+ * each benchmark into bench/<its name>.
  */
 class ExportLabels extends Command
 {
-    protected $signature = 'labels:export {dir}';
+    protected $signature = 'labels:export {dir} {--old : Export the old sets (2025 app scans, AngelinaDataset, DSBI) instead of the hand-labeled pages}';
 
     protected $description = 'Export the labeled pages as a training set and a test benchmark';
 
     public function handle(): int
     {
         $dir = rtrim($this->argument('dir'), '/');
+        $old = (bool) $this->option('old');
         $counts = ['train' => 0, 'val' => 0, 'test' => 0, 'cells' => 0, 'no_photo' => 0];
 
-        LabelPage::query()->where('status', 'done')->with('translation:id,user_id,input_file,result_json')->chunkById(100, function ($pages) use ($dir, &$counts) {
+        LabelPage::query()->where('status', 'done')
+            ->when($old, fn ($q) => $q->where('source', '!=', 'phone'), fn ($q) => $q->where('source', 'phone'))
+            ->with('translation:id,user_id,input_file,result_json')->chunkById(100, function ($pages) use ($dir, $old, &$counts) {
             foreach ($pages as $page) {
-                $photo = $page->translation?->storedPhotoPath();
-                if (! $photo || ! Storage::disk('public')->exists($photo)) {
+                $file = $page->photoFile();
+                if (! $file) {
                     $counts['no_photo']++;
 
                     continue;
                 }
                 // Cells are in the frame the phone recognised, turned as the labeler turned it; the file is the same picture.
-                [, $width, $height] = LabelQueue::modelCells($page->translation);
+                [$width, $height] = $page->photoSize();
                 $rotation = $page->rotation ?? 0;
                 [$width, $height] = LabelPage::frame($width, $height, $rotation);
-                $stem = 'hl_'.pathinfo($photo, PATHINFO_FILENAME);
+                $stem = $old ? $page->stem : 'hl_'.pathinfo($file, PATHINFO_FILENAME);
                 $cells = $page->cellList();
                 // A cropped page is exported as the kept part only, its cells moved into it.
                 $crop = $page->crop;
@@ -57,13 +63,16 @@ class ExportLabels extends Command
                     round(($c[2] - $c[0]) / $width, 6), round(($c[3] - $c[1]) / $height, 6),
                 ], $cells);
                 $patterns = [
-                    'schemaVersion' => 1, 'stem' => $stem, 'source' => 'human', 'image_size' => [$width, $height], 'tags' => $page->tags ?? [],
+                    'schemaVersion' => 1, 'stem' => $stem, 'source' => $old ? $page->source : 'human', 'image_size' => [$width, $height], 'tags' => $page->tags ?? [],
                     'cells' => array_map(fn (array $box, array $c) => ['box' => $box, 'pattern' => (int) $c[4]], $boxes, $cells),
                 ];
 
                 if ($page->split === 'test') {
-                    $base = "{$dir}/bench/human_test";
+                    $base = "{$dir}/bench/".($old ? $page->origin : 'human_test');
                     $split = null;
+                } elseif ($old) {
+                    $split = $page->split === 'val' ? 'val' : 'train';
+                    $base = "{$dir}/det";
                 } else {
                     // A few people's pages held out to pick the best epoch on.
                     $split = crc32('val'.$page->translation->user_id) % 20 === 0 ? 'val' : 'train';
@@ -74,7 +83,7 @@ class ExportLabels extends Command
                     File::ensureDirectoryExists("{$base}/{$kind}{$sub}");
                 }
 
-                $this->writeImage(Storage::disk('public')->path($photo), "{$base}/images{$sub}/{$stem}.jpg", $rotation, $crop);
+                $this->writeImage($file, "{$base}/images{$sub}/{$stem}.jpg", $rotation, $crop);
                 File::put("{$base}/patterns{$sub}/{$stem}.patterns.json", json_encode($patterns));
                 if ($split) {
                     File::put("{$base}/labels{$sub}/{$stem}.txt", implode('', array_map(fn ($b) => "0 {$b[0]} {$b[1]} {$b[2]} {$b[3]}\n", $boxes)));

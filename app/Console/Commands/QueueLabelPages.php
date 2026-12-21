@@ -21,7 +21,8 @@ class QueueLabelPages extends Command
 
     public function handle(): int
     {
-        $queued = LabelPage::query()->pluck('translation_id')->flip();
+        // Old sets' pages have no translation.
+        $queued = LabelPage::query()->whereNotNull('translation_id')->pluck('translation_id')->flip();
         $added = 0;
 
         Translation::query()
@@ -43,7 +44,7 @@ class QueueLabelPages extends Command
             });
 
         $rescored = 0;
-        LabelPage::query()->where('status', 'todo')->with('translation:id,result_json')->chunkById(200, function ($pages) use (&$rescored) {
+        LabelPage::query()->where('source', 'phone')->where('status', 'todo')->with('translation:id,result_json')->chunkById(200, function ($pages) use (&$rescored) {
             foreach ($pages as $page) {
                 $score = LabelQueue::score(LabelQueue::modelCells($page->translation)[0], $page->suggestionList());
                 $page->update(['priority' => $score['priority'], 'issues' => $score['issues']]);

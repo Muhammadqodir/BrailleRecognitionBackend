@@ -7,14 +7,16 @@ use App\Models\LabelPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The labeling queue as a table: every page, its split and status, what
- * was changed on it, and its tags, which can be fixed here without opening
- * the page.
+ * Everything the models train and are tested on, as a table: the labeling
+ * queue's phone scans and the pages of the old sets, each with its split and
+ * status, what was changed on it, and its tags, which can be fixed here
+ * without opening the page.
  */
 class DatasetController extends Controller
 {
@@ -26,16 +28,20 @@ class DatasetController extends Controller
         $direction = $request->string('direction')->value() === 'asc' ? 'asc' : 'desc';
         $perPage = in_array((int) $request->input('per_page'), [10, 20, 30, 50], true) ? (int) $request->input('per_page') : 50;
 
-        $splits = array_values(array_intersect((array) $request->input('split', []), ['train', 'test']));
+        $splits = array_values(array_intersect((array) $request->input('split', []), LabelPage::SPLITS));
+        $sources = array_values(array_intersect((array) $request->input('source', []), LabelPage::SOURCES));
+        $origins = array_values(array_filter((array) $request->input('origin', []), 'is_string'));
         $statuses = array_values(array_intersect((array) $request->input('status', []), LabelPage::STATUSES));
         $tags = array_values(array_intersect((array) $request->input('tag', []), [...LabelPage::TAGS, 'none']));
         $search = $request->integer('search') ?: null;
 
         $pages = LabelPage::query()
             ->with(['translation:id,result_marked', 'admin:id,name'])
-            ->select(['id', 'translation_id', 'split', 'status', 'skip_reason', 'priority', 'issues', 'cells', 'edits', 'tags', 'admin_id', 'seconds', 'labeled_at'])
+            ->select(['id', 'translation_id', 'source', 'origin', 'stem', 'image_path', 'split', 'status', 'skip_reason', 'priority', 'issues', 'cells', 'edits', 'tags', 'admin_id', 'seconds', 'labeled_at'])
             ->when($search, fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('id', $search)->orWhere('translation_id', $search)))
             ->when($splits !== [], fn (Builder $q) => $q->whereIn('split', $splits))
+            ->when($sources !== [], fn (Builder $q) => $q->whereIn('source', $sources))
+            ->when($origins !== [], fn (Builder $q) => $q->whereIn('origin', $origins))
             ->when($statuses !== [], fn (Builder $q) => $q->whereIn('status', $statuses))
             ->when($tags !== [], fn (Builder $q) => $q->where(function (Builder $w) use ($tags) {
                 foreach ($tags as $tag) {
@@ -54,7 +60,10 @@ class DatasetController extends Controller
         $pages->through(fn (LabelPage $page) => [
             'id' => $page->id,
             'translation_id' => $page->translation_id,
-            'image_url' => $page->translation?->markedImageUrl(),
+            'source' => $page->source,
+            'origin' => $page->origin,
+            'stem' => $page->stem,
+            'image_url' => $page->photoUrl(),
             'split' => $page->split,
             'status' => $page->status,
             'skip_reason' => $page->skip_reason,
@@ -74,12 +83,16 @@ class DatasetController extends Controller
         return Inertia::render('dataset', [
             'pages' => $pages,
             'splitCounts' => $count('split'),
+            'sourceCounts' => $count('source'),
+            'training' => $this->training(),
             'statusCounts' => $count('status'),
             'tagCounts' => collect(LabelPage::TAGS)->mapWithKeys(fn ($tag) => [$tag => LabelPage::query()->whereJsonContains('tags', $tag)->count()]),
             'tagNames' => LabelPage::TAGS,
             'filters' => [
                 'search' => $search,
                 'split' => $splits,
+                'source' => $sources,
+                'origin' => $origins,
                 'status' => $statuses,
                 'tag' => $tags,
                 'sort' => $sort,
@@ -87,6 +100,36 @@ class DatasetController extends Controller
                 'per_page' => $perPage,
             ],
         ]);
+    }
+
+    /**
+     * What a training run uses, set by set: labeled pages and cells per
+     * source, origin and split. Hand-labeled pages: train (a few people's
+     * held out at export to pick the best epoch) and test (human_test).
+     * Old sets: old_train is trained on, old_val is not used since H1, the
+     * benchmarks are test sets. Counted once a minute at most.
+     *
+     * @return list<array{source: string, origin: string|null, split: string, pages: int, cells: int}>
+     */
+    private function training(): array
+    {
+        $stamp = LabelPage::query()->where('status', 'done')->selectRaw('COUNT(*) as n, MAX(updated_at) as t')->first();
+
+        return Cache::remember('dataset.training.'.md5($stamp->n.'|'.$stamp->t), 600, function () {
+            $groups = [];
+            LabelPage::query()->where('status', 'done')->select(['id', 'source', 'origin', 'split', 'cells'])
+                ->chunkById(300, function ($pages) use (&$groups) {
+                    foreach ($pages as $page) {
+                        $key = "{$page->source}|{$page->origin}|{$page->split}";
+                        $groups[$key] ??= ['source' => $page->source, 'origin' => $page->origin, 'split' => $page->split, 'pages' => 0, 'cells' => 0];
+                        $groups[$key]['pages']++;
+                        // Count the cells without decoding them: one '[' opens the list, one each cell.
+                        $groups[$key]['cells'] += max(0, substr_count((string) $page->cells, '[') - 1);
+                    }
+                });
+
+            return array_values($groups);
+        });
     }
 
     /** Sets or clears one tag on one or more pages. */

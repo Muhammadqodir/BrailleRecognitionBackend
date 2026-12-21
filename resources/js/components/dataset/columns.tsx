@@ -8,9 +8,15 @@ import { cn } from '@/lib/utils';
 
 export interface DatasetRow {
     id: number;
-    translation_id: number;
+    /** null for a page of an old set: it has a photo of its own. */
+    translation_id: number | null;
+    source: DatasetSource;
+    /** Which old set the page came from (old_train, old_val or a benchmark); null for phone scans. */
+    origin: string | null;
+    /** The page's file name in its old set. */
+    stem: string | null;
     image_url: string | null;
-    split: 'train' | 'test';
+    split: 'train' | 'val' | 'test';
     status: 'todo' | 'done' | 'skipped';
     skip_reason: string | null;
     tags: string[];
@@ -22,6 +28,39 @@ export interface DatasetRow {
     labeled_by: string | null;
     labeled_at: string | null;
     seconds: number;
+}
+
+export type DatasetSource = 'phone' | 'app_2025' | 'angelina' | 'dsbi';
+
+export const SOURCE_LABELS: Record<DatasetSource, string> = {
+    phone: 'Hand-labeled',
+    app_2025: '2025 app scans',
+    angelina: 'AngelinaDataset',
+    dsbi: 'DSBI',
+};
+
+/** What each source is, for tooltips. */
+export const SOURCE_HINTS: Record<DatasetSource, string> = {
+    phone: 'Our app’s scans, labeled by hand on the labeling page',
+    app_2025: 'App scans from 2025, labeled by the OCR server at the time',
+    angelina: 'AngelinaDataset: book pages and user photos, labeled by people',
+    dsbi: 'DSBI: flatbed scans of braille books, labeled by people',
+};
+
+export const ORIGIN_LABELS: Record<string, string> = {
+    old_train: 'Old train set',
+    old_val: 'Old val set',
+    app_photos: 'App photos test',
+    angelina_uploaded_test: 'Angelina uploaded test',
+    angelina_val: 'Angelina val test',
+    dsbi_scans: 'DSBI scans test',
+};
+
+export const SPLIT_LABELS: Record<DatasetRow['split'], string> = { train: 'Train', val: 'Val', test: 'Test' };
+
+/** The line under a page's number: its scan, or for an old page its set and file. */
+export function pageSubtitle(row: Pick<DatasetRow, 'translation_id' | 'origin' | 'stem'>): string {
+    return row.translation_id !== null ? `scan ${row.translation_id}` : (row.stem ?? '');
 }
 
 export const TAG_LABELS: Record<string, string> = { two_sided: 'Two-sided', side_light: 'Light from below / side', recheck: 'Recheck' };
@@ -111,8 +150,22 @@ export function getDatasetColumns({ sort, direction, onSort, tagNames, busy, onT
                     </button>
                     <div className="min-w-0">
                         <div className="font-medium tabular-nums">#{row.original.id}</div>
-                        <div className="truncate font-mono text-xs text-muted-foreground">scan {row.original.translation_id}</div>
+                        <div className="truncate font-mono text-xs text-muted-foreground" title={row.original.stem ?? undefined}>
+                            {pageSubtitle(row.original)}
+                        </div>
                     </div>
+                </div>
+            ),
+        },
+        {
+            accessorKey: 'source',
+            meta: { dropOrder: 6 },
+            header: 'Source',
+            size: 170,
+            cell: ({ row }) => (
+                <div className="min-w-0" title={SOURCE_HINTS[row.original.source]}>
+                    <div className="truncate text-sm">{SOURCE_LABELS[row.original.source] ?? row.original.source}</div>
+                    {row.original.origin && <div className="truncate text-xs text-muted-foreground">{ORIGIN_LABELS[row.original.origin] ?? row.original.origin}</div>}
                 </div>
             ),
         },
@@ -121,7 +174,7 @@ export function getDatasetColumns({ sort, direction, onSort, tagNames, busy, onT
             meta: { dropOrder: 4 },
             header: 'Split',
             size: 80,
-            cell: ({ row }) => <Pill>{row.original.split === 'test' ? 'Test' : 'Train'}</Pill>,
+            cell: ({ row }) => <Pill>{SPLIT_LABELS[row.original.split] ?? row.original.split}</Pill>,
         },
         {
             accessorKey: 'status',

@@ -27,6 +27,9 @@ class LabelingController extends Controller
     /** A newer cell detector than the phone's: when installed, unlabeled pages start from its cells. */
     public const DETECTOR = 'app/labeling/detector.onnx';
 
+    /** The reading language an old set's page opens with. */
+    private const OLD_LANGS = ['angelina' => 'RU', 'app_2025' => 'RU', 'dsbi' => 'EN'];
+
     public function index(Request $request): Response
     {
         $start = $request->integer('page') ?: $this->nextId();
@@ -49,13 +52,17 @@ class LabelingController extends Controller
     public function show(LabelPage $labelPage): JsonResponse
     {
         $translation = $labelPage->translation;
-        [$model, $width, $height] = LabelQueue::modelCells($translation);
-        $meta = json_decode((string) $translation->result_json, true);
+        [$width, $height] = $labelPage->photoSize();
+        $model = $translation ? LabelQueue::modelCells($translation)[0] : [];
+        $meta = $translation ? json_decode((string) $translation->result_json, true) : null;
 
         return response()->json(['data' => [
             'id' => $labelPage->id,
-            'translation_id' => $translation->id,
-            'photo_url' => $translation->markedImageUrl(),
+            'translation_id' => $translation?->id,
+            'source' => $labelPage->source ?? 'phone',
+            'origin' => $labelPage->origin,
+            'stem' => $labelPage->stem,
+            'photo_url' => $labelPage->photoUrl(),
             'width' => $width,
             'height' => $height,
             'split' => $labelPage->split,
@@ -68,26 +75,32 @@ class LabelingController extends Controller
             'crop' => $labelPage->crop,
             'priority' => $labelPage->priority,
             'issues' => $labelPage->issues,
-            // [x1, y1, x2, y2, pattern, detector score, dot margin]
+            // [x1, y1, x2, y2, pattern, detector score, dot margin]; none for an old page
             'model_cells' => $model,
             // [x1, y1, x2, y2, pattern, score]
             'suggestions' => $labelPage->suggestionList(),
-            // [x1, y1, x2, y2, pattern], null until saved
+            // [x1, y1, x2, y2, pattern], null until saved; an old page's come with it
             'cells' => $labelPage->cells === null ? null : $labelPage->cellList(),
-            'lang' => is_array($meta) && ($meta['lang_guess']['best'] ?? null) ? $meta['lang_guess']['best'] : $translation->lang,
-            'text' => $translation->result,
+            'lang' => is_array($meta) && ($meta['lang_guess']['best'] ?? null) ? $meta['lang_guess']['best'] : ($translation?->lang ?? self::OLD_LANGS[$labelPage->source] ?? 'EN'),
+            'text' => $translation?->result,
             'labeled_at' => $labelPage->labeled_at,
             'labeled_by' => $labelPage->admin?->name,
             'seconds' => $labelPage->seconds,
-            'prev_id' => LabelPage::query()->where('status', '!=', 'todo')->where('labeled_at', '<', $labelPage->labeled_at ?? now())
-                ->orderByDesc('labeled_at')->value('id'),
+            'prev_id' => $this->prevId($labelPage),
         ]]);
+    }
+
+    /** An old page's photo (phone scans' photos are public files). */
+    public function photo(LabelPage $labelPage): BinaryFileResponse
+    {
+        abort_unless($labelPage->isOld() && ($file = $labelPage->photoFile()), 404);
+
+        return response()->file($file, ['Cache-Control' => 'private, max-age=604800']);
     }
 
     public function save(Request $request, LabelPage $labelPage): JsonResponse
     {
-        $translation = $labelPage->translation;
-        [, $width, $height] = LabelQueue::modelCells($translation);
+        [$width, $height] = $labelPage->photoSize();
         // Cells come in the turned photo's pixels.
         $rotation = in_array((int) $request->input('rotation'), LabelPage::ROTATIONS, true) ? (int) $request->input('rotation') : 0;
         [$width, $height] = LabelPage::frame($width, $height, $rotation);
@@ -136,7 +149,7 @@ class LabelingController extends Controller
             'labeled_at' => now(),
         ]);
 
-        return response()->json(['next_id' => $this->nextId($labelPage->id), 'stats' => $this->stats()]);
+        return response()->json(['next_id' => $this->afterId($labelPage), 'stats' => $this->stats()]);
     }
 
     public function skip(Request $request, LabelPage $labelPage): JsonResponse
@@ -154,7 +167,7 @@ class LabelingController extends Controller
             'labeled_at' => now(),
         ]);
 
-        return response()->json(['next_id' => $this->nextId($labelPage->id), 'stats' => $this->stats()]);
+        return response()->json(['next_id' => $this->afterId($labelPage), 'stats' => $this->stats()]);
     }
 
     /** The cells on the page now, read as text the way the app would. */
@@ -170,7 +183,7 @@ class LabelingController extends Controller
         if (! BrailleReader::installed()) {
             return response()->json(['message' => 'The braille reader is not installed on this server.'], 503);
         }
-        [, $width, $height] = LabelQueue::modelCells($labelPage->translation);
+        [$width, $height] = $labelPage->photoSize();
         [$width, $height] = LabelPage::frame($width, $height, (int) ($data['rotation'] ?? 0));
 
         try {
@@ -210,10 +223,38 @@ class LabelingController extends Controller
         ]);
     }
 
+    /**
+     * Where to go once a page is saved or skipped: the queue's next page, or
+     * for an old page, the next page of the same set (they are looked over,
+     * not queued).
+     */
+    private function afterId(LabelPage $page): ?int
+    {
+        if ($page->isOld()) {
+            return LabelPage::query()->where('source', $page->source)->where('origin', $page->origin)
+                ->where('id', '>', $page->id)->orderBy('id')->value('id');
+        }
+
+        return $this->nextId($page->id);
+    }
+
+    /** The page labeled before this one; for an old page, the one before it in its set. */
+    private function prevId(LabelPage $page): ?int
+    {
+        if ($page->isOld()) {
+            return LabelPage::query()->where('source', $page->source)->where('origin', $page->origin)
+                ->where('id', '<', $page->id)->orderByDesc('id')->value('id');
+        }
+
+        return LabelPage::query()->where('source', 'phone')->where('status', '!=', 'todo')->where('labeled_at', '<', $page->labeled_at ?? now())
+            ->orderByDesc('labeled_at')->value('id');
+    }
+
     /** The most useful page nobody has labeled yet. */
     private function nextId(?int $after = null): ?int
     {
         return LabelPage::query()
+            ->where('source', 'phone')
             ->where('status', 'todo')
             ->when($after, fn ($q) => $q->where('id', '!=', $after))
             ->orderByDesc('priority')
@@ -224,14 +265,16 @@ class LabelingController extends Controller
     /** @return array<string, mixed> */
     private function stats(): array
     {
+        // The labeling work on phone scans; the old sets came labeled.
         $rows = LabelPage::query()
+            ->where('source', 'phone')
             ->selectRaw('split, status, COUNT(*) as pages, SUM(seconds) as seconds')
             ->groupBy('split', 'status')
             ->get();
 
         $count = fn (string $split, string $status) => (int) ($rows->first(fn ($r) => $r->split === $split && $r->status === $status)?->pages ?? 0);
         $cells = 0;
-        LabelPage::query()->where('status', 'done')->select(['id', 'cells'])->chunkById(200, function ($pages) use (&$cells) {
+        LabelPage::query()->where('source', 'phone')->where('status', 'done')->select(['id', 'cells'])->chunkById(200, function ($pages) use (&$cells) {
             foreach ($pages as $page) {
                 $cells += count($page->cellList());
             }
@@ -242,7 +285,7 @@ class LabelingController extends Controller
             'test' => ['todo' => $count('test', 'todo'), 'done' => $count('test', 'done'), 'skipped' => $count('test', 'skipped')],
             'cells' => $cells,
             'seconds' => (int) $rows->sum('seconds'),
-            'today' => LabelPage::query()->where('status', 'done')->where('labeled_at', '>=', now()->startOfDay())->count(),
+            'today' => LabelPage::query()->where('source', 'phone')->where('status', 'done')->where('labeled_at', '>=', now()->startOfDay())->count(),
         ];
     }
 }
