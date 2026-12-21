@@ -32,13 +32,17 @@ class LabelingController extends Controller
 
     public function index(Request $request): Response
     {
-        $start = $request->integer('page') ?: $this->nextId();
+        $review = $request->boolean('review') ? $this->review($request) : null;
+        $start = $review
+            ? (in_array($request->integer('page'), $review['ids'], true) ? $request->integer('page') : ($review['ids'][0] ?? null))
+            : ($request->integer('page') ?: $this->nextId());
         // Opened with Tune from the translations list: go back there once the page is saved.
         $return = $request->string('return')->value();
 
         return Inertia::render('labeling', [
             'startId' => $start,
-            'returnUrl' => $start && TranslationController::isListUrl($return) ? $return : null,
+            'returnUrl' => ! $review && $start && TranslationController::isListUrl($return) ? $return : null,
+            'review' => $review,
             'stats' => $this->stats(),
             'skipReasons' => LabelPage::SKIP_REASONS,
             'tagNames' => LabelPage::TAGS,
@@ -47,6 +51,26 @@ class LabelingController extends Controller
             'detectorUrl' => $this->modelUrl(self::DETECTOR, 'admin.labeling.detector'),
             'readerInstalled' => BrailleReader::installed(),
         ]);
+    }
+
+    /**
+     * Opened with Review from the Dataset page: the pages its filters pick,
+     * in its order, fixed when the review starts (saving a page moves it in
+     * the table's order, not in the review's).
+     *
+     * @return array{ids: list<int>, query: string, returnUrl: string}
+     */
+    private function review(Request $request): array
+    {
+        [$query, $filters] = DatasetController::filtered($request);
+        $params = array_filter($filters, fn ($v) => $v !== null && $v !== []);
+
+        return [
+            'ids' => $query->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            // To keep the review across a reload.
+            'query' => http_build_query([...$params, 'review' => 1]),
+            'returnUrl' => route('admin.dataset', $params),
+        ];
     }
 
     public function show(LabelPage $labelPage): JsonResponse

@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, Check, ChevronDown, Crop, Eye, EyeOff, Keyboard, LoaderCircle, Maximize, Redo2, RotateCw, ScanSearch, Sparkles, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Crop, Eye, EyeOff, Keyboard, LoaderCircle, Maximize, Redo2, RotateCw, ScanSearch, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ORIGIN_LABELS, SOURCE_LABELS } from '@/components/dataset/columns';
@@ -57,6 +57,16 @@ interface LabelingProps {
     /** The newer detector a page starts from instead of the phone's cells, when installed. */
     detectorUrl: string | null;
     readerInstalled: boolean;
+    /** Opened with Review from the Dataset page: the pages its filters picked, in its order. */
+    review: Review | null;
+}
+
+interface Review {
+    ids: number[];
+    /** The filters as a query string, to keep the review across a reload. */
+    query: string;
+    /** The Dataset page with the same filters. */
+    returnUrl: string;
 }
 
 interface PageData {
@@ -138,6 +148,8 @@ const SHORTCUTS: [string, string][] = [
     ['⌘Z / ⇧⌘Z', 'Undo / redo'],
     ['T / L / K', 'Mark the page two-sided / lit from below or the side / to recheck'],
     ['Enter', 'Save and go to the next page'],
+    ['J', 'Skip the page as not braille (junk)'],
+    ['[ / ]', 'Review: the previous / next page, without saving'],
 ];
 
 /**
@@ -209,7 +221,7 @@ function startCells(rows: number[][], suggestions: Suggestion[], firstId: number
     return cells;
 }
 
-export default function Labeling({ startId, returnUrl, stats: initialStats, skipReasons, tagNames, langs, classifierUrl, detectorUrl, readerInstalled }: LabelingProps) {
+export default function Labeling({ startId, returnUrl, stats: initialStats, skipReasons, tagNames, langs, classifierUrl, detectorUrl, readerInstalled, review }: LabelingProps) {
     const { routes } = usePage<SharedProps>().props;
     const [pageId, setPageId] = useState<number | null>(startId);
     const [page, setPage] = useState<PageData | null>(null);
@@ -231,6 +243,25 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             window.setTimeout(() => (force ? (window.location.href = returnUrl) : router.visit(returnUrl)), 150);
         },
         [ownTab, returnUrl],
+    );
+    /** Where the page is in the review, and the pages before and after it there. */
+    const reviewAt = review && pageId !== null ? review.ids.indexOf(pageId) : -1;
+    const reviewPrev = review && reviewAt > 0 ? review.ids[reviewAt - 1] : null;
+    const reviewNext = review && reviewAt >= 0 ? (review.ids[reviewAt + 1] ?? null) : null;
+    /** Back to the Dataset page: closes this tab when Review opened it. */
+    const leaveReview = useCallback(() => {
+        if (!review) return;
+        if (ownTab) window.close();
+        window.setTimeout(() => (window.location.href = review.returnUrl), 150);
+    }, [ownTab, review]);
+    /** After a save or skip: the review's next page, or the queue's. */
+    const moveOn = useCallback(
+        (queueNext: number | null) => {
+            const next = review ? reviewNext : queueNext;
+            setPageId(next);
+            if (!next) setPage(null);
+        },
+        [review, reviewNext],
     );
     const [cells, setCells] = useState<LabelCell[]>([]);
     /** The cells the page opened with, and the turn they are in. */
@@ -432,8 +463,23 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     };
 
     useEffect(() => {
-        if (pageId) window.history.replaceState(null, '', `${routes.labeling}?page=${pageId}${tuning ? `&return=${encodeURIComponent(returnUrl)}` : ''}`);
-    }, [pageId, routes.labeling, tuning, returnUrl]);
+        if (!pageId) return;
+        const query = review ? `${review.query}&page=${pageId}` : `page=${pageId}${tuning ? `&return=${encodeURIComponent(returnUrl)}` : ''}`;
+        window.history.replaceState(null, '', `${routes.labeling}?${query}`);
+    }, [pageId, routes.labeling, tuning, returnUrl, review]);
+
+    // Reviewing: fetch the next page's photo now, so moving on does not wait for it.
+    useEffect(() => {
+        if (!reviewNext || !page) return;
+        const ctl = new AbortController();
+        fetch(`${routes.labeling}/${reviewNext}`, { headers: { Accept: 'application/json' }, signal: ctl.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((j: { data?: { photo_url?: string | null } } | null) => {
+                if (j?.data?.photo_url) new Image().src = j.data.photo_url;
+            })
+            .catch(() => undefined);
+        return () => ctl.abort();
+    }, [page, reviewNext, routes.labeling]);
 
     /** The turned photo's size: the cells' coordinate space. */
     const frame = page ? turnedSize(page.width, page.height, rotation) : { w: 1000, h: 1000 };
@@ -845,9 +891,11 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         try {
             const initial = initialCells.current.map((c) => turnBox(c, initialRotation.current, rotation, page.width, page.height));
             const kept = cells.filter((c) => inCrop(c, crop));
+            // An old set's page came labeled: what changed is counted against the cells it opened with.
+            const base = page.translation_id === null ? initial.map((c): LabelCell => ({ ...c, origin: 'model' })) : initial;
             const result = await send<{ next_id: number | null; stats: Stats }>(pageUrl(page.id), 'PUT', {
                 cells: kept.map((c) => [c.x1, c.y1, c.x2, c.y2, c.pattern]),
-                edits: editStats(initial, kept),
+                edits: editStats(base, kept),
                 tags,
                 rotation,
                 crop: crop ? [crop.x1, crop.y1, crop.x2, crop.y2] : null,
@@ -861,34 +909,39 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                 leaveTuning();
                 return;
             }
-            setPageId(result.next_id);
-            if (!result.next_id) setPage(null);
+            moveOn(result.next_id);
         } catch (e) {
             setNotice(e instanceof SignedOut ? signedOut : (e as Error).message);
         } finally {
             setSaving(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, cells, ordered, saving, touch, tags, rotation, crop, tuning, leaveTuning]);
+    }, [page, cells, ordered, saving, touch, tags, rotation, crop, tuning, leaveTuning, moveOn]);
 
-    const skip = async (reason: string) => {
-        if (!page) return;
-        touch();
-        try {
-            const result = await send<{ next_id: number | null; stats: Stats }>(`${pageUrl(page.id)}/skip`, 'POST', { reason, seconds: Math.round(active.current.seconds) });
-            clearDraft(page.id);
-            setDirty(false);
-            setStats(result.stats);
-            if (tuning) {
-                leaveTuning();
-                return;
+    const skip = useCallback(
+        async (reason: string) => {
+            if (!page || saving) return;
+            touch();
+            setSaving(true);
+            try {
+                const result = await send<{ next_id: number | null; stats: Stats }>(`${pageUrl(page.id)}/skip`, 'POST', { reason, seconds: Math.round(active.current.seconds) });
+                clearDraft(page.id);
+                setDirty(false);
+                setStats(result.stats);
+                if (tuning) {
+                    leaveTuning();
+                    return;
+                }
+                moveOn(result.next_id);
+            } catch (e) {
+                setNotice(e instanceof SignedOut ? signedOut : (e as Error).message);
+            } finally {
+                setSaving(false);
             }
-            setPageId(result.next_id);
-            if (!result.next_id) setPage(null);
-        } catch (e) {
-            setNotice(e instanceof SignedOut ? signedOut : (e as Error).message);
-        }
-    };
+        },
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [page, saving, touch, tuning, leaveTuning, moveOn],
+    );
 
     const readText = useCallback(async () => {
         if (!page) return;
@@ -1007,13 +1060,19 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             } else if (e.key === 'Enter') {
                 e.preventDefault();
                 void save();
+            } else if (key === 'j' && !mod && skipReasons.includes('not_braille')) {
+                void skip('not_braille');
+            } else if (e.key === '[' && reviewPrev) {
+                setPageId(reviewPrev);
+            } else if (e.key === ']' && reviewNext) {
+                setPageId(reviewNext);
             } else if (e.key === '?') {
                 setShowHelp((v) => !v);
             }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [selected, group, rejectUnder, toggleDot, step, remove, snapshot, update, updateGroup, addAt, acceptAll, readDots, save, undoLast, redoLast, touch, toggleTag, tagNames, confirm, addNext, rotate, rereadPage, setSelectedId, cropping, startCrop, applyCrop, cancelCrop]);
+    }, [selected, group, rejectUnder, toggleDot, step, remove, snapshot, update, updateGroup, addAt, acceptAll, readDots, save, skip, skipReasons, reviewPrev, reviewNext, undoLast, redoLast, touch, toggleTag, tagNames, confirm, addNext, rotate, rereadPage, setSelectedId, cropping, startCrop, applyCrop, cancelCrop]);
 
     useEffect(() => {
         const warn = (e: BeforeUnloadEvent) => {
@@ -1048,6 +1107,30 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                         </a>
                     </Button>
                 )
+            ) : review ? (
+                <>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                            if (dirty && !window.confirm('Leave without saving your changes?')) return;
+                            setDirty(false);
+                            window.setTimeout(leaveReview, 0);
+                        }}
+                        title="Back to the Dataset page"
+                    >
+                        <X />
+                        Dataset
+                    </Button>
+                    <Button variant="ghost" size="sm" disabled={!reviewPrev} onClick={() => reviewPrev && setPageId(reviewPrev)} title="The page before this one in the review ( [ )">
+                        <ArrowLeft />
+                        Previous
+                    </Button>
+                    <Button variant="ghost" size="sm" disabled={!reviewNext} onClick={() => reviewNext && setPageId(reviewNext)} title="The next page, without saving this one ( ] )">
+                        Next
+                        <ArrowRight />
+                    </Button>
+                </>
             ) : (
                 <Button variant="ghost" size="sm" disabled={!page?.prev_id} onClick={() => page?.prev_id && setPageId(page.prev_id)} title="The page labeled before this one">
                     <ArrowLeft />
@@ -1078,6 +1161,11 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
 
     const toolbar = (
         <div className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto text-xs whitespace-nowrap text-muted-foreground">
+            {review && reviewAt >= 0 && (
+                <span title="Pages the Dataset filters picked, in the table's order">
+                    Review <span className="font-medium text-foreground tabular-nums">{(reviewAt + 1).toLocaleString()}</span> / {review.ids.length.toLocaleString()}
+                </span>
+            )}
             <span>
                 Train <span className="font-medium text-foreground tabular-nums">{stats.train.done}</span> / {total(stats.train)}
             </span>
@@ -1138,9 +1226,19 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         <DashboardLayout title="Labeling" description="Correct the phone model's cells to train the next one" actions={actions} toolbar={toolbar} flush>
             <Head title="Labeling" />
             {!pageId ? (
-                <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-                    Nothing left to label. New phone scans join the queue with <code className="mx-1 rounded bg-muted px-1">php artisan labels:queue</code>.
-                </div>
+                review ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-muted-foreground">
+                        {review.ids.length ? `Review finished: you went through all ${review.ids.length.toLocaleString()} pages.` : 'No pages match these filters.'}
+                        <Button size="sm" onClick={leaveReview}>
+                            <ArrowLeft />
+                            Back to the dataset
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+                        Nothing left to label. New phone scans join the queue with <code className="mx-1 rounded bg-muted px-1">php artisan labels:queue</code>.
+                    </div>
+                )
             ) : (
                 <div className="flex min-h-0 flex-1">
                     <div className="relative min-w-0 flex-1">

@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { ChevronDown, Tag } from 'lucide-react';
+import { ChevronDown, ListChecks, Tag } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { DataTable } from '@/components/data-table/data-table';
@@ -48,6 +48,16 @@ export default function Dataset({ pages, splitCounts, sourceCounts, training, st
     const openEditor = (id: number) => {
         refreshOnReturn();
         window.open(`${routes.labeling}?page=${id}`, '_blank', 'noopener');
+    };
+    /** Walks the editor through every page these filters pick, in this order. */
+    const openReview = () => {
+        const query = new URLSearchParams({ review: '1', sort: filters.sort, direction: filters.direction });
+        if (filters.search !== null) query.set('search', String(filters.search));
+        for (const key of ['split', 'source', 'origin', 'status', 'tag'] as const) {
+            for (const v of filters[key]) query.append(`${key}[]`, v);
+        }
+        refreshOnReturn();
+        window.open(`${routes.labeling}?${query}`, '_blank', 'noopener');
     };
     const [rows, setRows] = useState(pages.data);
     const [busy, setBusy] = useState<Set<string>>(new Set());
@@ -112,12 +122,24 @@ export default function Dataset({ pages, splitCounts, sourceCounts, training, st
             description="Everything the models train and are tested on"
             flush
             actions={
-                <TableSearch
-                    search={filters.search ? String(filters.search) : null}
-                    placeholder="Page or scan number…"
-                    label="Find a page"
-                    onSearchChange={(search) => navigate({ search: search || undefined, page: undefined })}
-                />
+                <div className="flex items-center gap-2">
+                    <TableSearch
+                        search={filters.search ? String(filters.search) : null}
+                        placeholder="Page or scan number…"
+                        label="Find a page"
+                        onSearchChange={(search) => navigate({ search: search || undefined, page: undefined })}
+                    />
+                    <Button
+                        size="sm"
+                        className="rounded-full"
+                        disabled={pages.total === 0}
+                        onClick={openReview}
+                        title="Open these pages one after another in the labeling editor, in this order"
+                    >
+                        <ListChecks />
+                        Review {pages.total.toLocaleString()}
+                    </Button>
+                </div>
             }
             toolbar={
                 <FilterBar

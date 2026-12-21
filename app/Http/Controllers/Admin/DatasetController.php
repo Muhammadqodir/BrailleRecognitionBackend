@@ -24,36 +24,12 @@ class DatasetController extends Controller
 
     public function index(Request $request): Response
     {
-        $sort = in_array($request->string('sort')->value(), self::SORTABLE, true) ? $request->string('sort')->value() : 'labeled_at';
-        $direction = $request->string('direction')->value() === 'asc' ? 'asc' : 'desc';
+        [$query, $filters] = self::filtered($request);
         $perPage = in_array((int) $request->input('per_page'), [10, 20, 30, 50], true) ? (int) $request->input('per_page') : 50;
 
-        $splits = array_values(array_intersect((array) $request->input('split', []), LabelPage::SPLITS));
-        $sources = array_values(array_intersect((array) $request->input('source', []), LabelPage::SOURCES));
-        $origins = array_values(array_filter((array) $request->input('origin', []), 'is_string'));
-        $statuses = array_values(array_intersect((array) $request->input('status', []), LabelPage::STATUSES));
-        $tags = array_values(array_intersect((array) $request->input('tag', []), [...LabelPage::TAGS, 'none']));
-        $search = $request->integer('search') ?: null;
-
-        $pages = LabelPage::query()
+        $pages = $query
             ->with(['translation:id,result_marked', 'admin:id,name'])
             ->select(['id', 'translation_id', 'source', 'origin', 'stem', 'image_path', 'split', 'status', 'skip_reason', 'priority', 'issues', 'cells', 'edits', 'tags', 'admin_id', 'seconds', 'labeled_at'])
-            ->when($search, fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('id', $search)->orWhere('translation_id', $search)))
-            ->when($splits !== [], fn (Builder $q) => $q->whereIn('split', $splits))
-            ->when($sources !== [], fn (Builder $q) => $q->whereIn('source', $sources))
-            ->when($origins !== [], fn (Builder $q) => $q->whereIn('origin', $origins))
-            ->when($statuses !== [], fn (Builder $q) => $q->whereIn('status', $statuses))
-            ->when($tags !== [], fn (Builder $q) => $q->where(function (Builder $w) use ($tags) {
-                foreach ($tags as $tag) {
-                    if ($tag === 'none') {
-                        $w->orWhere(fn (Builder $n) => $n->whereNull('tags')->orWhereJsonLength('tags', 0));
-                    } else {
-                        $w->orWhereJsonContains('tags', $tag);
-                    }
-                }
-            }))
-            ->orderBy($sort, $direction)
-            ->orderByDesc('id')
             ->paginate($perPage)
             ->withQueryString();
 
@@ -88,18 +64,55 @@ class DatasetController extends Controller
             'statusCounts' => $count('status'),
             'tagCounts' => collect(LabelPage::TAGS)->mapWithKeys(fn ($tag) => [$tag => LabelPage::query()->whereJsonContains('tags', $tag)->count()]),
             'tagNames' => LabelPage::TAGS,
-            'filters' => [
-                'search' => $search,
-                'split' => $splits,
-                'source' => $sources,
-                'origin' => $origins,
-                'status' => $statuses,
-                'tag' => $tags,
-                'sort' => $sort,
-                'direction' => $direction,
-                'per_page' => $perPage,
-            ],
+            'filters' => [...$filters, 'per_page' => $perPage],
         ]);
+    }
+
+    /**
+     * The pages the table's filters pick, in the table's order, and the
+     * filters as read. The labeling page's review walks the same list.
+     *
+     * @return array{0: Builder<LabelPage>, 1: array{search: int|null, split: list<string>, source: list<string>, origin: list<string>, status: list<string>, tag: list<string>, sort: string, direction: string}}
+     */
+    public static function filtered(Request $request): array
+    {
+        $sort = in_array($request->string('sort')->value(), self::SORTABLE, true) ? $request->string('sort')->value() : 'labeled_at';
+        $direction = $request->string('direction')->value() === 'asc' ? 'asc' : 'desc';
+        $splits = array_values(array_intersect((array) $request->input('split', []), LabelPage::SPLITS));
+        $sources = array_values(array_intersect((array) $request->input('source', []), LabelPage::SOURCES));
+        $origins = array_values(array_filter((array) $request->input('origin', []), 'is_string'));
+        $statuses = array_values(array_intersect((array) $request->input('status', []), LabelPage::STATUSES));
+        $tags = array_values(array_intersect((array) $request->input('tag', []), [...LabelPage::TAGS, 'none']));
+        $search = $request->integer('search') ?: null;
+
+        $query = LabelPage::query()
+            ->when($search, fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('id', $search)->orWhere('translation_id', $search)))
+            ->when($splits !== [], fn (Builder $q) => $q->whereIn('split', $splits))
+            ->when($sources !== [], fn (Builder $q) => $q->whereIn('source', $sources))
+            ->when($origins !== [], fn (Builder $q) => $q->whereIn('origin', $origins))
+            ->when($statuses !== [], fn (Builder $q) => $q->whereIn('status', $statuses))
+            ->when($tags !== [], fn (Builder $q) => $q->where(function (Builder $w) use ($tags) {
+                foreach ($tags as $tag) {
+                    if ($tag === 'none') {
+                        $w->orWhere(fn (Builder $n) => $n->whereNull('tags')->orWhereJsonLength('tags', 0));
+                    } else {
+                        $w->orWhereJsonContains('tags', $tag);
+                    }
+                }
+            }))
+            ->orderBy($sort, $direction)
+            ->orderByDesc('id');
+
+        return [$query, [
+            'search' => $search,
+            'split' => $splits,
+            'source' => $sources,
+            'origin' => $origins,
+            'status' => $statuses,
+            'tag' => $tags,
+            'sort' => $sort,
+            'direction' => $direction,
+        ]];
     }
 
     /**

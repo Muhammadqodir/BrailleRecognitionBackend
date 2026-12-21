@@ -114,6 +114,40 @@ class OldSetsTest extends TestCase
         $this->assertFileExists("{$this->tmp}/old/bench/angelina_uploaded_test/images/uploaded test+1 (x).jpg");
     }
 
+    public function test_review_walks_the_pages_the_dataset_filters_pick_in_their_order(): void
+    {
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $this->artisan('labels:import-old', ['dir' => $this->folder()])->assertSuccessful();
+        $train = LabelPage::where('origin', 'old_train')->firstOrFail();
+        $bench = LabelPage::where('origin', 'angelina_uploaded_test')->firstOrFail();
+
+        // Same filters and order as the table: by id, oldest first.
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.labeling', ['review' => 1, 'source' => ['app_2025', 'angelina'], 'sort' => 'id', 'direction' => 'asc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->component('labeling')
+                ->where('review.ids', [$train->id, $bench->id])
+                ->where('startId', $train->id)
+                ->where('returnUrl', null)
+                ->where('review.returnUrl', route('admin.dataset', ['source' => ['app_2025', 'angelina'], 'sort' => 'id', 'direction' => 'asc'])));
+
+        // A reload keeps its place; a page outside the filters starts from the first.
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.labeling', ['review' => 1, 'source' => ['angelina', 'app_2025'], 'sort' => 'id', 'direction' => 'asc', 'page' => $bench->id]))
+            ->assertInertia(fn (Assert $p) => $p->where('startId', $bench->id)->where('review.query', 'source%5B0%5D=angelina&source%5B1%5D=app_2025&sort=id&direction=asc&review=1'));
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.labeling', ['review' => 1, 'origin' => ['old_train'], 'page' => $bench->id]))
+            ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$train->id])->where('startId', $train->id));
+
+        // Nothing picked: no page.
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.labeling', ['review' => 1, 'source' => ['dsbi']]))
+            ->assertInertia(fn (Assert $p) => $p->where('review.ids', [])->where('startId', null));
+
+        // Without review, the labeling page is the queue as before.
+        $this->actingAs($admin, 'admin')->get(route('admin.labeling'))->assertInertia(fn (Assert $p) => $p->where('review', null));
+    }
+
     public function test_a_bad_manifest_line_is_reported_and_not_imported(): void
     {
         $dir = $this->folder();
