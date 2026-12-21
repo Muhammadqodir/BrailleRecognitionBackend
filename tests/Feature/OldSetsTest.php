@@ -146,6 +146,21 @@ class OldSetsTest extends TestCase
 
         // Without review, the labeling page is the queue as before.
         $this->actingAs($admin, 'admin')->get(route('admin.labeling'))->assertInertia(fn (Assert $p) => $p->where('review', null));
+
+        // Once a page is checked (saved or skipped), a new review starts at the first one not checked yet...
+        $this->actingAs($admin, 'admin')->postJson(route('admin.labeling.skip', $train), ['reason' => 'not_braille'])->assertOk();
+        $all = ['review' => 1, 'source' => ['app_2025', 'angelina'], 'sort' => 'id', 'direction' => 'asc'];
+        $this->actingAs($admin, 'admin')->get(route('admin.labeling', $all))
+            ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$train->id, $bench->id])->where('review.checked', [$train->id])->where('startId', $bench->id));
+        // ...and the Checked filter leaves checked pages out, on the table and in the review.
+        $this->actingAs($admin, 'admin')->get(route('admin.labeling', [...$all, 'checked' => ['no']]))
+            ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$bench->id])->where('review.checked', []));
+        $this->actingAs($admin, 'admin')->get(route('admin.dataset', ['source' => ['app_2025', 'angelina'], 'checked' => ['yes']]))
+            ->assertInertia(fn (Assert $p) => $p->has('pages.data', 1)->where('pages.data.0.id', $train->id)
+                ->where('checkedCounts', ['yes' => 1, 'no' => 1])->where('filters.checked', ['yes']));
+        // All checked: it starts from the top.
+        $this->actingAs($admin, 'admin')->putJson(route('admin.labeling.save', $bench), ['cells' => [[5, 5, 25, 35, 7]]])->assertOk();
+        $this->actingAs($admin, 'admin')->get(route('admin.labeling', $all))->assertInertia(fn (Assert $p) => $p->where('startId', $train->id));
     }
 
     public function test_a_bad_manifest_line_is_reported_and_not_imported(): void

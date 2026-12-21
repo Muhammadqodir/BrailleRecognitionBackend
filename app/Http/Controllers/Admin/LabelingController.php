@@ -34,7 +34,7 @@ class LabelingController extends Controller
     {
         $review = $request->boolean('review') ? $this->review($request) : null;
         $start = $review
-            ? (in_array($request->integer('page'), $review['ids'], true) ? $request->integer('page') : ($review['ids'][0] ?? null))
+            ? (in_array($request->integer('page'), $review['ids'], true) ? $request->integer('page') : $review['start'])
             : ($request->integer('page') ?: $this->nextId());
         // Opened with Tune from the translations list: go back there once the page is saved.
         $return = $request->string('return')->value();
@@ -56,17 +56,25 @@ class LabelingController extends Controller
     /**
      * Opened with Review from the Dataset page: the pages its filters pick,
      * in its order, fixed when the review starts (saving a page moves it in
-     * the table's order, not in the review's).
+     * the table's order, not in the review's). It starts at the first page
+     * nobody has checked yet, so a review picks up where the last one
+     * stopped; `checked` are the ones already saved or skipped.
      *
-     * @return array{ids: list<int>, query: string, returnUrl: string}
+     * @return array{ids: list<int>, checked: list<int>, start: int|null, query: string, returnUrl: string}
      */
     private function review(Request $request): array
     {
         [$query, $filters] = DatasetController::filtered($request);
         $params = array_filter($filters, fn ($v) => $v !== null && $v !== []);
+        $rows = $query->toBase()->get(['id', 'labeled_at']);
+        $ids = $rows->map(fn ($r) => (int) $r->id)->all();
+        $checked = $rows->whereNotNull('labeled_at')->map(fn ($r) => (int) $r->id)->values()->all();
+        $unchecked = $rows->firstWhere('labeled_at', null);
 
         return [
-            'ids' => $query->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'ids' => $ids,
+            'checked' => $checked,
+            'start' => $unchecked ? (int) $unchecked->id : ($ids[0] ?? null),
             // To keep the review across a reload.
             'query' => http_build_query([...$params, 'review' => 1]),
             'returnUrl' => route('admin.dataset', $params),

@@ -24,6 +24,8 @@ interface DatasetFilters {
     source: string[];
     origin: string[];
     status: string[];
+    /** yes: saved or skipped on the labeling page; no: not looked at yet. */
+    checked: string[];
     tag: string[];
     sort: string;
     direction: SortDirection;
@@ -34,6 +36,7 @@ interface DatasetProps {
     pages: Paginated<DatasetRow>;
     splitCounts: Record<string, number>;
     sourceCounts: Record<string, number>;
+    checkedCounts: Record<string, number>;
     training: TrainingGroup[];
     statusCounts: Record<string, number>;
     tagCounts: Record<string, number>;
@@ -41,10 +44,10 @@ interface DatasetProps {
     filters: DatasetFilters;
 }
 
-export default function Dataset({ pages, splitCounts, sourceCounts, training, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
+export default function Dataset({ pages, splitCounts, sourceCounts, checkedCounts, training, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
     const { routes } = usePage<SharedProps>().props;
     // The editor opens in its own tab; coming back shows the page's new status.
-    const refreshOnReturn = useRefreshOnReturn(['pages', 'statusCounts', 'tagCounts', 'training']);
+    const refreshOnReturn = useRefreshOnReturn(['pages', 'statusCounts', 'checkedCounts', 'tagCounts', 'training']);
     const openEditor = (id: number) => {
         refreshOnReturn();
         window.open(`${routes.labeling}?page=${id}`, '_blank', 'noopener');
@@ -53,7 +56,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, training, st
     const openReview = () => {
         const query = new URLSearchParams({ review: '1', sort: filters.sort, direction: filters.direction });
         if (filters.search !== null) query.set('search', String(filters.search));
-        for (const key of ['split', 'source', 'origin', 'status', 'tag'] as const) {
+        for (const key of ['split', 'source', 'origin', 'status', 'checked', 'tag'] as const) {
             for (const v of filters[key]) query.append(`${key}[]`, v);
         }
         refreshOnReturn();
@@ -107,7 +110,13 @@ export default function Dataset({ pages, splitCounts, sourceCounts, training, st
     const table = useDataTable(columns, rows, (row) => String(row.id));
     const selected = table.getSelectedRowModel().rows.map((r) => r.original.id);
     const isFiltered =
-        filters.search !== null || filters.split.length > 0 || filters.source.length > 0 || filters.origin.length > 0 || filters.status.length > 0 || filters.tag.length > 0;
+        filters.search !== null ||
+        filters.split.length > 0 ||
+        filters.source.length > 0 ||
+        filters.origin.length > 0 ||
+        filters.status.length > 0 ||
+        filters.checked.length > 0 ||
+        filters.tag.length > 0;
 
     // A set in the summary is a combination of filters; it is lit when exactly those are on.
     const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((v) => b.includes(v));
@@ -170,6 +179,15 @@ export default function Dataset({ pages, splitCounts, sourceCounts, training, st
                         selected={filters.status}
                         onChange={(values) => navigate({ status: values, page: undefined })}
                         options={(['done', 'todo', 'skipped'] as const).map((s) => ({ label: STATUS_LABELS[s], value: s, count: statusCounts[s] ?? 0 }))}
+                    />
+                    <DataTableFacetedFilter
+                        title="Checked"
+                        selected={filters.checked}
+                        onChange={(values) => navigate({ checked: values, page: undefined })}
+                        options={[
+                            { label: 'Not checked yet', value: 'no', count: checkedCounts.no ?? 0 },
+                            { label: 'Checked by hand', value: 'yes', count: checkedCounts.yes ?? 0 },
+                        ]}
                     />
                     <DataTableFacetedFilter
                         title="Split"

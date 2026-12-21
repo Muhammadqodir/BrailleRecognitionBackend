@@ -60,6 +60,10 @@ class DatasetController extends Controller
             'pages' => $pages,
             'splitCounts' => $count('split'),
             'sourceCounts' => $count('source'),
+            'checkedCounts' => [
+                'yes' => LabelPage::query()->whereNotNull('labeled_at')->count(),
+                'no' => LabelPage::query()->whereNull('labeled_at')->count(),
+            ],
             'training' => $this->training(),
             'statusCounts' => $count('status'),
             'tagCounts' => collect(LabelPage::TAGS)->mapWithKeys(fn ($tag) => [$tag => LabelPage::query()->whereJsonContains('tags', $tag)->count()]),
@@ -72,7 +76,7 @@ class DatasetController extends Controller
      * The pages the table's filters pick, in the table's order, and the
      * filters as read. The labeling page's review walks the same list.
      *
-     * @return array{0: Builder<LabelPage>, 1: array{search: int|null, split: list<string>, source: list<string>, origin: list<string>, status: list<string>, tag: list<string>, sort: string, direction: string}}
+     * @return array{0: Builder<LabelPage>, 1: array{search: int|null, split: list<string>, source: list<string>, origin: list<string>, status: list<string>, checked: list<string>, tag: list<string>, sort: string, direction: string}}
      */
     public static function filtered(Request $request): array
     {
@@ -83,6 +87,8 @@ class DatasetController extends Controller
         $origins = array_values(array_filter((array) $request->input('origin', []), 'is_string'));
         $statuses = array_values(array_intersect((array) $request->input('status', []), LabelPage::STATUSES));
         $tags = array_values(array_intersect((array) $request->input('tag', []), [...LabelPage::TAGS, 'none']));
+        // yes: someone saved or skipped it on the labeling page; no: not looked at yet.
+        $checked = array_values(array_intersect((array) $request->input('checked', []), ['yes', 'no']));
         $search = $request->integer('search') ?: null;
 
         $query = LabelPage::query()
@@ -91,6 +97,8 @@ class DatasetController extends Controller
             ->when($sources !== [], fn (Builder $q) => $q->whereIn('source', $sources))
             ->when($origins !== [], fn (Builder $q) => $q->whereIn('origin', $origins))
             ->when($statuses !== [], fn (Builder $q) => $q->whereIn('status', $statuses))
+            ->when($checked === ['yes'], fn (Builder $q) => $q->whereNotNull('labeled_at'))
+            ->when($checked === ['no'], fn (Builder $q) => $q->whereNull('labeled_at'))
             ->when($tags !== [], fn (Builder $q) => $q->where(function (Builder $w) use ($tags) {
                 foreach ($tags as $tag) {
                     if ($tag === 'none') {
@@ -109,6 +117,7 @@ class DatasetController extends Controller
             'source' => $sources,
             'origin' => $origins,
             'status' => $statuses,
+            'checked' => $checked,
             'tag' => $tags,
             'sort' => $sort,
             'direction' => $direction,

@@ -63,6 +63,8 @@ interface LabelingProps {
 
 interface Review {
     ids: number[];
+    /** Of those, the ones already saved or skipped when the review started. */
+    checked: number[];
     /** The filters as a query string, to keep the review across a reload. */
     query: string;
     /** The Dataset page with the same filters. */
@@ -248,6 +250,9 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     const reviewAt = review && pageId !== null ? review.ids.indexOf(pageId) : -1;
     const reviewPrev = review && reviewAt > 0 ? review.ids[reviewAt - 1] : null;
     const reviewNext = review && reviewAt >= 0 ? (review.ids[reviewAt + 1] ?? null) : null;
+    /** Pages of the review saved or skipped, before it or in it. */
+    const [reviewChecked, setReviewChecked] = useState(() => new Set(review?.checked ?? []));
+    const markChecked = useCallback((id: number) => setReviewChecked((s) => (s.has(id) ? s : new Set([...s, id]))), []);
     /** Back to the Dataset page: closes this tab when Review opened it. */
     const leaveReview = useCallback(() => {
         if (!review) return;
@@ -902,6 +907,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                 seconds: Math.round(active.current.seconds),
             });
             clearDraft(page.id);
+            markChecked(page.id);
             setDirty(false);
             setStats(result.stats);
             setNotice(null);
@@ -916,7 +922,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             setSaving(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, cells, ordered, saving, touch, tags, rotation, crop, tuning, leaveTuning, moveOn]);
+    }, [page, cells, ordered, saving, touch, tags, rotation, crop, tuning, leaveTuning, moveOn, markChecked]);
 
     const skip = useCallback(
         async (reason: string) => {
@@ -926,6 +932,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             try {
                 const result = await send<{ next_id: number | null; stats: Stats }>(`${pageUrl(page.id)}/skip`, 'POST', { reason, seconds: Math.round(active.current.seconds) });
                 clearDraft(page.id);
+                markChecked(page.id);
                 setDirty(false);
                 setStats(result.stats);
                 if (tuning) {
@@ -940,7 +947,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             }
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [page, saving, touch, tuning, leaveTuning, moveOn],
+        [page, saving, touch, tuning, leaveTuning, moveOn, markChecked],
     );
 
     const readText = useCallback(async () => {
@@ -1162,8 +1169,9 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     const toolbar = (
         <div className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto text-xs whitespace-nowrap text-muted-foreground">
             {review && reviewAt >= 0 && (
-                <span title="Pages the Dataset filters picked, in the table's order">
-                    Review <span className="font-medium text-foreground tabular-nums">{(reviewAt + 1).toLocaleString()}</span> / {review.ids.length.toLocaleString()}
+                <span title="Pages the Dataset filters picked, in the table's order; left = not saved or skipped yet">
+                    Review <span className="font-medium text-foreground tabular-nums">{(reviewAt + 1).toLocaleString()}</span> / {review.ids.length.toLocaleString()} ·{' '}
+                    <span className="font-medium text-foreground tabular-nums">{(review.ids.length - reviewChecked.size).toLocaleString()}</span> left
                 </span>
             )}
             <span>
