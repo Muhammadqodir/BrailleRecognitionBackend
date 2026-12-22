@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\LabelQueue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -28,14 +29,18 @@ class LabelPage extends Model
     public const SPLITS = ['train', 'val', 'test'];
 
     /**
+     * What kind of braille the page shows; a page can be more than one.
      * two_sided: the back's dents show between the front's dots (only the
-     * front is labeled); side_light: light from below or from the side, so
-     * raised dots can look like dents; recheck: the labels disagree with the
-     * model where it is sure (cells left out, extra boxes, dots), look again.
+     * front is labeled); box_braille: on a box or other packaging;
+     * pc_screen: a photo of a computer screen; screenshot: a picture taken
+     * on the device itself, no camera; plate: a sign or a plate.
      */
-    public const TAGS = ['two_sided', 'side_light', 'recheck'];
+    public const TAGS = ['two_sided', 'box_braille', 'pc_screen', 'screenshot', 'plate'];
 
     public const SKIP_REASONS = ['not_braille', 'unreadable', 'rotated', 'duplicate', 'check_later', 'other'];
+
+    /** The long side of the grid's pictures, in pixels: sharp enough to see dents between the dots. */
+    private const THUMB_SIDE = 1280;
 
     /** Clockwise turns of the photo the labeler can choose. */
     public const ROTATIONS = [0, 90, 180, 270];
@@ -88,6 +93,16 @@ class LabelPage extends Model
         ];
     }
 
+    /**
+     * The page's tags that are still in use, in their declared order.
+     *
+     * @return list<string>
+     */
+    public function tagList(): array
+    {
+        return array_values(array_intersect(self::TAGS, $this->tags ?? []));
+    }
+
     public function translation(): BelongsTo
     {
         return $this->belongsTo(Translation::class);
@@ -138,6 +153,66 @@ class LabelPage extends Model
         return $this->isOld()
             ? ($this->image_path ? route('admin.labeling.photo', $this) : null)
             : $this->translation?->markedImageUrl();
+    }
+
+    /** The grid's picture of the page; its address changes when the page is turned or cropped. */
+    public function thumbUrl(): string
+    {
+        return route('admin.labeling.thumb', [$this, 'v' => $this->thumbKey()]);
+    }
+
+    private function thumbKey(): string
+    {
+        return substr(md5(json_encode([$this->rotation ?? 0, $this->crop])), 0, 8);
+    }
+
+    /** Makes the grid's picture the first time it is asked for: turned and cropped as in labels:export, long side THUMB_SIDE. */
+    public function thumbFile(): ?string
+    {
+        $dir = storage_path('app/label-thumbs');
+        $thumb = "{$dir}/{$this->id}-{$this->thumbKey()}.jpg";
+        if (is_file($thumb)) {
+            return $thumb;
+        }
+        if (! $file = $this->photoFile()) {
+            return null;
+        }
+        ini_set('memory_limit', '512M');
+        if (! $image = @imagecreatefromstring((string) file_get_contents($file))) {
+            return null;
+        }
+
+        [$width, $height] = [imagesx($image), imagesy($image)];
+        $crop = $this->crop;
+        $side = $crop ? max($crop[2] - $crop[0], $crop[3] - $crop[1]) : max($width, $height);
+        $scale = min(1, self::THUMB_SIDE / max(1, $side));
+        if ($scale < 1) {
+            [$w, $h] = [max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))];
+            $small = imagecreatetruecolor($w, $h);
+            imagecopyresampled($small, $image, 0, 0, 0, 0, $w, $h, $width, $height);
+            $image = $small;
+        }
+        if ($this->rotation) {
+            // GD turns counter-clockwise.
+            $image = imagerotate($image, 360 - $this->rotation, 0);
+        }
+        if ($crop) {
+            $x = max(0, (int) round($crop[0] * $scale));
+            $y = max(0, (int) round($crop[1] * $scale));
+            $image = imagecrop($image, [
+                'x' => $x, 'y' => $y,
+                'width' => max(1, min(imagesx($image), (int) round($crop[2] * $scale)) - $x),
+                'height' => max(1, min(imagesy($image), (int) round($crop[3] * $scale)) - $y),
+            ]) ?: $image;
+        }
+
+        File::ensureDirectoryExists($dir);
+        // Written aside, then moved: two requests for the same page never read half a file.
+        $part = "{$thumb}.".uniqid().'.part';
+        imagejpeg($image, $part, 82);
+        rename($part, $thumb);
+
+        return $thumb;
     }
 
     /** @return list<list<float>> */

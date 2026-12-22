@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Crop, Eye, EyeOff, Keyboard, LoaderCircle, Maximize, Redo2, RotateCw, ScanSearch, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { ORIGIN_LABELS, SOURCE_LABELS } from '@/components/dataset/columns';
+import { ORIGIN_LABELS, SOURCE_LABELS, TAGS } from '@/components/dataset/columns';
 import { DotPad, Loupe } from '@/components/labeling/cell-panel';
 import {
     boxOf,
@@ -115,16 +115,6 @@ const SKIP_LABELS: Record<string, string> = {
     other: 'Other',
 };
 
-const TAG_LABELS: Record<string, { label: string; hint: string; key: string }> = {
-    two_sided: { label: 'Two-sided', hint: 'The back’s dents show between the dots. Label only the raised side.', key: 'T' },
-    side_light: { label: 'Light from below / side', hint: 'Raised dots can look like dents in this light.', key: 'L' },
-    recheck: {
-        label: 'Recheck',
-        hint: 'The model disagrees with these labels where it is sure: cells left out, extra boxes or dots. Look again, then untick.',
-        key: 'K',
-    },
-};
-
 const SHORTCUTS: [string, string][] = [
     ['Click a box', 'Select it; drag to move, corners to resize'],
     ['Shift + click / Shift + drag', 'Select several cells; drag one to move all, a corner to resize all'],
@@ -148,7 +138,7 @@ const SHORTCUTS: [string, string][] = [
     ['Space + drag, scroll', 'Pan'],
     ['Pinch, ⌘ + scroll, + / −', 'Zoom; F fits'],
     ['⌘Z / ⇧⌘Z', 'Undo / redo'],
-    ['T / L / K', 'Mark the page two-sided / lit from below or the side / to recheck'],
+    ['T / O / P / S / L', 'Mark the page two-sided / box braille / PC screen / screenshot / plate'],
     ['Enter', 'Save and go to the next page'],
     ['J', 'Skip the page as not braille (junk)'],
     ['[ / ]', 'Review: the previous / next page, without saving'],
@@ -373,7 +363,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                 setCells(start);
                 setSelectedId(null);
                 setRejected(new Set(restore?.rejected ?? []));
-                setTags(restore?.tags ?? data.tags ?? []);
+                // A draft may hold a tag that is no longer used.
+                setTags((restore?.tags ?? data.tags ?? []).filter((t) => tagNames.includes(t)));
                 setReading(null);
                 setDirty(Boolean(restore));
                 setRestoredAt(restore?.savedAt ?? null);
@@ -1046,12 +1037,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             } else if (key === 'c' && group.length) {
                 snapshot();
                 void readDots(group, true);
-            } else if (key === 't' && tagNames.includes('two_sided')) {
-                toggleTag('two_sided');
-            } else if (key === 'l' && tagNames.includes('side_light')) {
-                toggleTag('side_light');
-            } else if (key === 'k' && tagNames.includes('recheck')) {
-                toggleTag('recheck');
+            } else if (!mod && tagNames.some((t) => TAGS[t]?.key === key)) {
+                toggleTag(tagNames.find((t) => TAGS[t]?.key === key)!);
             } else if (key === 'h') {
                 setShowBoxes((v) => !v);
             } else if (key === 'd') {
@@ -1408,14 +1395,14 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                                     <div className="flex flex-wrap gap-1.5">
                                         {tagNames.map((t) => {
                                             const on = tags.includes(t);
-                                            const info = TAG_LABELS[t];
+                                            const info = TAGS[t];
                                             return (
                                                 <Button
                                                     key={t}
                                                     variant={on ? 'default' : 'outline'}
                                                     size="xs"
                                                     aria-pressed={on}
-                                                    title={`${info?.hint ?? ''} (${info?.key ?? ''})`}
+                                                    title={`${info?.hint ?? ''} (${info?.key.toUpperCase() ?? ''})`}
                                                     onClick={() => toggleTag(t)}
                                                 >
                                                     {on && <Check />}
@@ -1424,8 +1411,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                                             );
                                         })}
                                     </div>
-                                    {tags.includes('two_sided') && <p className="text-xs text-muted-foreground">{TAG_LABELS.two_sided.hint}</p>}
-                                    {tags.includes('recheck') && <p className="text-xs text-muted-foreground">{TAG_LABELS.recheck.hint}</p>}
+                                    {tags.includes('two_sided') && <p className="text-xs text-muted-foreground">{TAGS.two_sided.hint}</p>}
                                 </section>
 
                                 <section className="flex flex-col gap-2">

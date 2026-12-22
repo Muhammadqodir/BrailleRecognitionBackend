@@ -149,8 +149,8 @@ class OldSetsTest extends TestCase
         // Without review, the labeling page is the queue as before.
         $this->actingAs($admin, 'admin')->get(route('admin.labeling'))->assertInertia(fn (Assert $p) => $p->where('review', null));
 
-        // Once a page is checked (saved or skipped), a new review starts at the first one not checked yet...
-        $this->actingAs($admin, 'admin')->postJson(route('admin.labeling.skip', $train), ['reason' => 'not_braille'])->assertOk();
+        // Once a page is checked, a new review starts at the first one not checked yet...
+        $this->actingAs($admin, 'admin')->putJson(route('admin.labeling.save', $train), ['cells' => [[5, 5, 25, 35, 7]]])->assertOk();
         $all = ['review' => 1, 'source' => ['app_2025', 'angelina'], 'sort' => 'id', 'direction' => 'asc'];
         $this->actingAs($admin, 'admin')->get(route('admin.labeling', $all))
             ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$train->id, $bench->id])->where('review.checked', [$train->id])->where('startId', $bench->id));
@@ -163,6 +163,108 @@ class OldSetsTest extends TestCase
         // All checked: it starts from the top.
         $this->actingAs($admin, 'admin')->putJson(route('admin.labeling.save', $bench), ['cells' => [[5, 5, 25, 35, 7]]])->assertOk();
         $this->actingAs($admin, 'admin')->get(route('admin.labeling', $all))->assertInertia(fn (Assert $p) => $p->where('startId', $train->id));
+    }
+
+    public function test_skipped_pages_are_out_of_the_dataset_until_asked_for(): void
+    {
+        $this->artisan('labels:import-old', ['dir' => $this->folder()])->assertSuccessful();
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $train = LabelPage::query()->where('origin', 'old_train')->firstOrFail();
+        $bench = LabelPage::query()->where('origin', '!=', 'old_train')->firstOrFail();
+        $this->actingAs($admin, 'admin')->postJson(route('admin.labeling.skip', $train), ['reason' => 'not_braille'])->assertOk();
+
+        // Gone from the table, its counts and the review...
+        $this->actingAs($admin, 'admin')->get(route('admin.dataset'))
+            ->assertInertia(fn (Assert $p) => $p->has('pages.data', 1)->where('pages.data.0.id', $bench->id)
+                ->where('sourceCounts', [$bench->source => 1])->where('splitCounts', [$bench->split => 1])
+                ->where('checkedCounts', ['yes' => 0, 'no' => 1])->where('statusCounts', ['done' => 1, 'skipped' => 1])
+                ->has('training', 1));
+        $this->actingAs($admin, 'admin')->get(route('admin.labeling', ['review' => 1]))
+            ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$bench->id]));
+
+        // ...but still there under the Skipped status and by its number, to undo a wrong skip.
+        foreach ([['status' => ['skipped']], ['search' => $train->id]] as $query) {
+            $this->actingAs($admin, 'admin')->get(route('admin.dataset', $query))
+                ->assertInertia(fn (Assert $p) => $p->has('pages.data', 1)->where('pages.data.0.id', $train->id));
+        }
+        $this->actingAs($admin, 'admin')->putJson(route('admin.labeling.save', $train), ['cells' => [[5, 5, 25, 35, 7]]])->assertOk();
+        $this->actingAs($admin, 'admin')->get(route('admin.dataset'))->assertInertia(fn (Assert $p) => $p->has('pages.data', 2));
+    }
+
+    public function test_the_grid_shows_turned_and_cropped_pictures_to_admins(): void
+    {
+        $this->artisan('labels:import-old', ['dir' => $this->folder()])->assertSuccessful();
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $page = LabelPage::where('origin', 'old_train')->firstOrFail();
+        $size = fn () => array_slice(getimagesize($page->refresh()->thumbFile()), 0, 2);
+
+        $this->get($page->thumbUrl())->assertRedirect();
+        $this->actingAs($admin, 'admin')->get($page->thumbUrl())->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame([400, 300], $size());
+        $before = $page->thumbUrl();
+        $page->update(['rotation' => 90]);
+        $this->assertSame([300, 400], $size());
+        $page->update(['crop' => [10, 20, 210, 120]]);
+        $this->assertSame([200, 100], $size());
+        $this->assertNotSame($before, $page->thumbUrl());
+
+        // A large photo is made smaller; a crop of it keeps the detail it can.
+        imagejpeg(imagecreatetruecolor(4000, 3000), $page->photoFile());
+        $page->update(['rotation' => 270, 'crop' => null]);
+        $this->assertSame([960, 1280], $size());
+        $page->update(['crop' => [500, 1000, 2500, 2000]]);
+        $this->assertSame([1280, 640], $size());
+
+        // A tag no longer in use is not shown, nor sent back by the editor.
+        $page->update(['tags' => ['side_light', 'plate']]);
+        $this->actingAs($admin, 'admin')->getJson(route('admin.labeling.show', $page))->assertJsonPath('data.tags', ['plate']);
+
+        // The view picked last stays.
+        $this->actingAs($admin, 'admin')->get(route('admin.dataset', ['view' => 'grid']))
+            ->assertInertia(fn (Assert $p) => $p->where('filters.view', 'grid')->where('pages.data.0.thumb_url', fn ($url) => str_contains($url, '/thumb?v=')));
+        $this->actingAs($admin, 'admin')->get(route('admin.dataset'))->assertInertia(fn (Assert $p) => $p->where('filters.view', 'grid'));
+    }
+
+    public function test_a_skip_can_be_taken_back_without_counting_as_checked(): void
+    {
+        $this->artisan('labels:import-old', ['dir' => $this->folder()])->assertSuccessful();
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $page = LabelPage::where('origin', 'old_train')->firstOrFail();
+        $this->actingAs($admin, 'admin');
+
+        $this->postJson(route('admin.labeling.unskip', $page))->assertStatus(409);
+        $this->postJson(route('admin.labeling.skip', $page), ['reason' => 'other'])->assertOk();
+        $this->postJson(route('admin.labeling.unskip', $page), ['labeled_at' => null])->assertOk()->assertJsonPath('data.status', 'done');
+        $page->refresh();
+        $this->assertNull($page->labeled_at);
+        $this->assertNull($page->admin_id);
+        $this->assertCount(2, $page->cellList());
+
+        // Checked before the skip: it keeps that time.
+        $this->postJson(route('admin.labeling.skip', $page), ['reason' => 'other'])->assertOk();
+        $this->postJson(route('admin.labeling.unskip', $page), ['labeled_at' => '2026-12-21T10:00:00.000000Z'])->assertOk();
+        $this->assertSame('2026-12-21T10:00:00+00:00', $page->refresh()->labeled_at->utc()->toIso8601String());
+        $this->assertSame($admin->id, $page->admin_id);
+    }
+
+    public function test_next_page_does_not_jump_over_pages_when_tagged_ones_leave_the_filter(): void
+    {
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $ids = collect(range(1, 25))->map(fn ($i) => LabelPage::create([
+            'source' => 'dsbi', 'origin' => 'old_train', 'stem' => "p{$i}", 'image_path' => 'x.jpg', 'width' => 10, 'height' => 10,
+            'split' => 'train', 'status' => 'done', 'cells' => '[]',
+        ])->id);
+        $this->actingAs($admin, 'admin');
+        $list = ['tag' => ['none'], 'sort' => 'id', 'direction' => 'asc', 'per_page' => 10];
+
+        // Three of the first ten get a tag, so they are no longer "no tags".
+        $this->patchJson(route('admin.dataset.tags'), ['ids' => $ids->take(3)->all(), 'tag' => 'two_sided', 'on' => true])->assertOk();
+        $this->get(route('admin.dataset', [...$list, 'page' => 2, 'shift' => 3]))
+            ->assertInertia(fn (Assert $p) => $p->where('pages.data.0.id', $ids[10])->has('pages.data', 10)
+                ->where('pages.total', 22)->where('pages.last_page', 3)
+                ->where('pages.next_page_url', fn ($url) => str_contains($url, 'shift=3') && str_contains($url, 'page=3')));
+        $this->get(route('admin.dataset', [...$list, 'page' => 3, 'shift' => 3]))
+            ->assertInertia(fn (Assert $p) => $p->where('pages.data.0.id', $ids[20])->has('pages.data', 5)->where('pages.next_page_url', null));
     }
 
     public function test_a_bad_manifest_line_is_reported_and_not_imported(): void

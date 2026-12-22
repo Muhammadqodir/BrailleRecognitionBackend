@@ -1,4 +1,4 @@
-import { ArrowUpRight, LoaderCircle, PencilLine } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, LoaderCircle, PencilLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { dotPosition, turnedSize, turnMatrix } from '@/components/labeling/cells';
@@ -6,7 +6,8 @@ import { COLORS } from '@/components/labeling/editor';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-import { pageSubtitle, SOURCE_LABELS, type DatasetRow } from './columns';
+import { pageSubtitle, SOURCE_LABELS, TAGS, type DatasetRow } from './columns';
+import { TagChips } from './page-grid';
 
 interface PreviewData {
     photo_url: string | null;
@@ -17,28 +18,72 @@ interface PreviewData {
     cells: number[][] | null;
 }
 
+interface PagePreviewDialogProps {
+    row: DatasetRow | null;
+    /** The list page the row is on, for previous and next. */
+    rows: DatasetRow[];
+    pageUrl: (id: number) => string;
+    tagNames: string[];
+    busy: Set<string>;
+    /** Open with the cells hidden. */
+    plain: boolean;
+    onToggleTag: (row: DatasetRow, tag: string) => void;
+    onMove: (row: DatasetRow) => void;
+    onClose: () => void;
+    onEdit: (row: DatasetRow) => void;
+}
+
 /**
  * A page's photo with its cells drawn on it: the labeled cells once it is
  * labeled, the phone's own before. Loaded from the labeling page's JSON.
+ * Arrow keys walk the list; the tags can be set here too. From the photo
+ * grid it opens without the cells, so the paper itself can be seen.
  */
-export function PagePreviewDialog({ row, pageUrl, onClose, onEdit }: { row: DatasetRow | null; pageUrl: (id: number) => string; onClose: () => void; onEdit: (row: DatasetRow) => void }) {
+export function PagePreviewDialog({ row, rows, pageUrl, tagNames, busy, plain, onToggleTag, onMove, onClose, onEdit }: PagePreviewDialogProps) {
     const [data, setData] = useState<PreviewData | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [showDots, setShowDots] = useState(true);
+    const [showCells, setShowCells] = useState(!plain);
+    useEffect(() => setShowCells(!plain), [plain]);
+
+    const id = row?.id;
+    const at = rows.findIndex((r) => r.id === id);
+    const prev = at > 0 ? rows[at - 1] : null;
+    const next = at >= 0 ? (rows[at + 1] ?? null) : null;
 
     useEffect(() => {
         if (!row) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            const key = e.key.toLowerCase();
+            const tag = tagNames.find((t) => TAGS[t]?.key === key);
+            if (key === 'arrowleft' && prev) onMove(prev);
+            else if (key === 'arrowright' && next) onMove(next);
+            else if (e.repeat) return;
+            else if (tag && !busy.has(`${row.id}:${tag}`)) onToggleTag(row, tag);
+            else if (key === 'c') setShowCells((v) => !v);
+            else if (key === 'e') onEdit(row);
+            else return;
+            e.preventDefault();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [row, prev, next, tagNames, busy, onToggleTag, onMove, onEdit]);
+
+    useEffect(() => {
+        if (id === undefined) return;
         let cancelled = false;
         setData(null);
         setError(null);
-        fetch(pageUrl(row.id), { headers: { Accept: 'application/json' } })
+        fetch(pageUrl(id), { headers: { Accept: 'application/json' } })
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status === 401 ? 'You were signed out.' : `Request failed with ${r.status}`))))
             .then(({ data }: { data: PreviewData }) => !cancelled && setData(data))
             .catch((e: Error) => !cancelled && setError(e.message));
         return () => {
             cancelled = true;
         };
-    }, [row, pageUrl]);
+        // By number: tagging the page must not load its photo again.
+    }, [id, pageUrl]);
 
     const labeled = Boolean(data?.cells);
     // Saved cells are in the photo as it was turned for labeling; the phone's are in the photo as stored.
@@ -76,7 +121,7 @@ export function PagePreviewDialog({ row, pageUrl, onClose, onEdit }: { row: Data
                                 preserveAspectRatio="none"
                                 transform={`matrix(${turnMatrix(rotation, data.width, data.height).join(' ')})`}
                             />
-                            {cells.map((c, i) => {
+                            {showCells && cells.map((c, i) => {
                                 const w = c[2] - c[0];
                                 const h = c[3] - c[1];
                                 return (
@@ -99,9 +144,23 @@ export function PagePreviewDialog({ row, pageUrl, onClose, onEdit }: { row: Data
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => setShowDots((v) => !v)} disabled={!data}>
-                        {showDots ? 'Hide dots' : 'Show dots'}
-                    </Button>
+                    <div className="flex items-center gap-1">
+                        <Button variant="outline" size="icon-sm" disabled={!prev} onClick={() => prev && onMove(prev)} title="Previous page (←)" aria-label="Previous page">
+                            <ChevronLeft />
+                        </Button>
+                        <Button variant="outline" size="icon-sm" disabled={!next} onClick={() => next && onMove(next)} title="Next page (→)" aria-label="Next page">
+                            <ChevronRight />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setShowCells((v) => !v)} disabled={!data} title="C">
+                            {showCells ? 'Hide cells' : 'Show cells'}
+                        </Button>
+                        {showCells && (
+                            <Button variant="ghost" size="sm" onClick={() => setShowDots((v) => !v)} disabled={!data}>
+                                {showDots ? 'Hide dots' : 'Show dots'}
+                            </Button>
+                        )}
+                    </div>
+                    {row && <TagChips row={row} tagNames={tagNames} busy={busy} onToggle={onToggleTag} />}
                     {row && (
                         <Button size="sm" onClick={() => onEdit(row)}>
                             <PencilLine />

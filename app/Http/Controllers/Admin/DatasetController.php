@@ -7,16 +7,19 @@ use App\Models\LabelPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Everything the models train and are tested on, as a table: the labeling
+ * Everything the models train and are tested on, as a table or a photo grid: the labeling
  * queue's phone scans and the pages of the old sets, each with its split and
  * status, what was changed on it, and its tags, which can be fixed here
- * without opening the page.
+ * without opening the page. Skipped pages are not part of the dataset: they
+ * show only when asked for, by the Skipped status or by number. Their rows
+ * stay, or the nightly labels:queue would queue the same scans again.
  */
 class DatasetController extends Controller
 {
@@ -25,13 +28,25 @@ class DatasetController extends Controller
     public function index(Request $request): Response
     {
         [$query, $filters] = self::filtered($request);
-        $perPage = in_array((int) $request->input('per_page'), [10, 20, 30, 50], true) ? (int) $request->input('per_page') : 50;
+        $perPage = in_array((int) $request->input('per_page'), [10, 20, 30, 50, 100], true) ? (int) $request->input('per_page') : 50;
 
-        $pages = $query
+        // Photo grid or table; the last one picked is kept for the session.
+        $view = in_array($request->input('view'), ['grid', 'table'], true) ? $request->input('view') : $request->session()->get('dataset.view', 'table');
+        $request->session()->put('dataset.view', $view);
+
+        // Pages tagged or skipped under a filter drop out of it, and everything after them moves up:
+        // `shift` is how many did on the way here, so that Next does not jump over that many unseen pages.
+        $shift = max(0, $request->integer('shift'));
+        $page = max(1, $request->integer('page'));
+        $total = $query->toBase()->getCountForPagination();
+
+        $rows = $query
             ->with(['translation:id,result_marked', 'admin:id,name'])
-            ->select(['id', 'translation_id', 'source', 'origin', 'stem', 'image_path', 'split', 'status', 'skip_reason', 'priority', 'issues', 'cells', 'edits', 'tags', 'admin_id', 'seconds', 'labeled_at'])
-            ->paginate($perPage)
-            ->withQueryString();
+            ->select(['id', 'translation_id', 'source', 'origin', 'stem', 'image_path', 'split', 'status', 'skip_reason', 'priority', 'issues', 'cells', 'edits', 'tags', 'rotation', 'crop', 'admin_id', 'seconds', 'labeled_at'])
+            ->offset(max(0, ($page - 1) * $perPage - $shift))
+            ->limit($perPage)
+            ->get();
+        $pages = (new LengthAwarePaginator($rows, $total + $shift, $perPage, $page, ['path' => $request->url()]))->withQueryString();
 
         $pages->through(fn (LabelPage $page) => [
             'id' => $page->id,
@@ -40,10 +55,11 @@ class DatasetController extends Controller
             'origin' => $page->origin,
             'stem' => $page->stem,
             'image_url' => $page->photoUrl(),
+            'thumb_url' => $page->thumbUrl(),
             'split' => $page->split,
             'status' => $page->status,
             'skip_reason' => $page->skip_reason,
-            'tags' => $page->tags ?? [],
+            'tags' => $page->tagList(),
             'cells' => $page->cells === null ? null : count($page->cellList()),
             'model_cells' => $page->issues['cells'] ?? null,
             'issues' => $page->issues,
@@ -54,21 +70,22 @@ class DatasetController extends Controller
             'seconds' => $page->seconds,
         ]);
 
-        $count = fn (string $column) => LabelPage::query()->selectRaw("{$column} as v, COUNT(*) as c")->groupBy($column)->pluck('c', 'v')->map(fn ($c) => (int) $c);
+        $kept = fn () => LabelPage::query()->where('status', '!=', 'skipped');
+        $count = fn (Builder $q, string $column) => $q->selectRaw("{$column} as v, COUNT(*) as c")->groupBy($column)->pluck('c', 'v')->map(fn ($c) => (int) $c);
 
         return Inertia::render('dataset', [
-            'pages' => $pages,
-            'splitCounts' => $count('split'),
-            'sourceCounts' => $count('source'),
+            'pages' => [...$pages->toArray(), 'total' => $total],
+            'splitCounts' => $count($kept(), 'split'),
+            'sourceCounts' => $count($kept(), 'source'),
             'checkedCounts' => [
-                'yes' => LabelPage::query()->whereNotNull('labeled_at')->count(),
-                'no' => LabelPage::query()->whereNull('labeled_at')->count(),
+                'yes' => $kept()->whereNotNull('labeled_at')->count(),
+                'no' => $kept()->whereNull('labeled_at')->count(),
             ],
             'training' => $this->training(),
-            'statusCounts' => $count('status'),
-            'tagCounts' => collect(LabelPage::TAGS)->mapWithKeys(fn ($tag) => [$tag => LabelPage::query()->whereJsonContains('tags', $tag)->count()]),
+            'statusCounts' => $count(LabelPage::query(), 'status'),
+            'tagCounts' => collect(LabelPage::TAGS)->mapWithKeys(fn ($tag) => [$tag => $kept()->whereJsonContains('tags', $tag)->count()]),
             'tagNames' => LabelPage::TAGS,
-            'filters' => [...$filters, 'per_page' => $perPage],
+            'filters' => [...$filters, 'per_page' => $perPage, 'view' => $view],
         ]);
     }
 
@@ -97,6 +114,7 @@ class DatasetController extends Controller
             ->when($sources !== [], fn (Builder $q) => $q->whereIn('source', $sources))
             ->when($origins !== [], fn (Builder $q) => $q->whereIn('origin', $origins))
             ->when($statuses !== [], fn (Builder $q) => $q->whereIn('status', $statuses))
+            ->when($statuses === [] && ! $search, fn (Builder $q) => $q->where('status', '!=', 'skipped'))
             ->when($checked === ['yes'], fn (Builder $q) => $q->whereNotNull('labeled_at'))
             ->when($checked === ['no'], fn (Builder $q) => $q->whereNull('labeled_at'))
             ->when($tags !== [], fn (Builder $q) => $q->where(function (Builder $w) use ($tags) {

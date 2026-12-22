@@ -1,14 +1,16 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { ChevronDown, ListChecks, Tag } from 'lucide-react';
+import { ChevronDown, LayoutGrid, ListChecks, Table2, Tag } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { DataTable } from '@/components/data-table/data-table';
 import type { SortDirection } from '@/components/data-table/data-table-column-header';
+import { DataTablePagination } from '@/components/data-table/data-table-pagination';
 import { DataTableFacetedFilter } from '@/components/data-table/data-table-faceted-filter';
 import { FilterBar } from '@/components/data-table/filter-bar';
 import { TableSearch } from '@/components/data-table/table-search';
 import { useDataTable } from '@/components/data-table/use-data-table';
 import { getDatasetColumns, SOURCE_LABELS, STATUS_LABELS, TAG_LABELS, type DatasetRow, type DatasetSource } from '@/components/dataset/columns';
+import { PageGrid } from '@/components/dataset/page-grid';
 import { PagePreviewDialog } from '@/components/dataset/page-preview-dialog';
 import { TrainingSummary, type SetFilter, type TrainingGroup } from '@/components/dataset/training-summary';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useRefreshOnReturn } from '@/hooks/use-refresh-on-return';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { send, SignedOut } from '@/lib/http';
+import { cn } from '@/lib/utils';
 import type { Paginated, SharedProps } from '@/types';
 
 interface DatasetFilters {
@@ -30,6 +33,7 @@ interface DatasetFilters {
     sort: string;
     direction: SortDirection;
     per_page: number;
+    view: 'table' | 'grid';
 }
 
 interface DatasetProps {
@@ -47,7 +51,7 @@ interface DatasetProps {
 export default function Dataset({ pages, splitCounts, sourceCounts, checkedCounts, training, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
     const { routes } = usePage<SharedProps>().props;
     // The editor opens in its own tab; coming back shows the page's new status.
-    const refreshOnReturn = useRefreshOnReturn(['pages', 'statusCounts', 'checkedCounts', 'tagCounts', 'training']);
+    const refreshOnReturn = useRefreshOnReturn(['pages', 'splitCounts', 'sourceCounts', 'statusCounts', 'checkedCounts', 'tagCounts', 'training']);
     const openEditor = (id: number) => {
         refreshOnReturn();
         window.open(`${routes.labeling}?page=${id}`, '_blank', 'noopener');
@@ -65,7 +69,10 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
     const [rows, setRows] = useState(pages.data);
     const [busy, setBusy] = useState<Set<string>>(new Set());
     const [error, setError] = useState<string | null>(null);
-    const [preview, setPreview] = useState<DatasetRow | null>(null);
+    const [previewId, setPreviewId] = useState<number | null>(null);
+    const preview = rows.find((r) => r.id === previewId) ?? null;
+    const setPreview = (row: DatasetRow | null) => setPreviewId(row?.id ?? null);
+    const grid = filters.view === 'grid';
     const pageUrl = useCallback((id: number) => `${routes.labeling}/${id}`, [routes.labeling]);
 
     useEffect(() => setRows(pages.data), [pages.data]);
@@ -77,7 +84,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
     /** Sets a tag on pages, showing it at once and putting it back if the server refuses. */
     const setTag = async (ids: number[], tag: string, on: boolean) => {
         const keys = ids.map((id) => `${id}:${tag}`);
-        const before = rows;
+        const before = new Map(rows.map((r) => [r.id, r.tags.includes(tag)]));
         setBusy((b) => new Set([...b, ...keys]));
         setRows((rs) => rs.map((r) => (ids.includes(r.id) ? { ...r, tags: on ? [...new Set([...r.tags, tag])] : r.tags.filter((t) => t !== tag) } : r)));
         try {
@@ -85,12 +92,57 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
             setRows((rs) => rs.map((r) => (result.data[r.id] ? { ...r, tags: result.data[r.id] } : r)));
             setError(null);
         } catch (e) {
-            setRows(before);
+            // Only this tag on these pages: others may have been set meanwhile.
+            setRows((rs) => rs.map((r) => (ids.includes(r.id) ? { ...r, tags: before.get(r.id) ? [...new Set([...r.tags, tag])] : r.tags.filter((t) => t !== tag) } : r)));
             setError(e instanceof SignedOut ? 'You were signed out. Sign in again and retry.' : (e as Error).message);
         } finally {
             setBusy((b) => new Set([...b].filter((k) => !keys.includes(k))));
         }
     };
+
+    const toggleTag = (row: DatasetRow, tag: string) => void setTag([row.id], tag, !row.tags.includes(tag));
+
+    /** Takes a page out of the dataset, or puts it back as it was before the skip. */
+    const setSkipped = async (row: DatasetRow, reason: string | null) => {
+        const key = `${row.id}:skip`;
+        const change = (part: Partial<DatasetRow>) => setRows((rs) => rs.map((r) => (r.id === row.id ? { ...r, ...part } : r)));
+        setBusy((b) => new Set([...b, key]));
+        try {
+            if (reason) {
+                await send(`${pageUrl(row.id)}/skip`, 'POST', { reason });
+                // labeled_at stays the time before the skip: Undo gives it back.
+                change({ status: 'skipped', skip_reason: reason });
+            } else {
+                // Skipped earlier: its labeled_at is the skip's own, so it counts as checked only if its cells were saved by hand.
+                const skippedBefore = pages.data.some((r) => r.id === row.id && r.status === 'skipped');
+                const { data } = await send<{ data: Pick<DatasetRow, 'status' | 'labeled_at'> }>(`${pageUrl(row.id)}/unskip`, 'POST', {
+                    labeled_at: skippedBefore && !row.edits ? null : row.labeled_at,
+                });
+                change({ ...data, skip_reason: null });
+            }
+            setError(null);
+        } catch (e) {
+            setError(e instanceof SignedOut ? 'You were signed out. Sign in again and retry.' : (e as Error).message);
+        } finally {
+            setBusy((b) => new Set([...b].filter((k) => k !== key)));
+        }
+    };
+
+    // Pages changed here so that the filters no longer pick them: they stay on screen, but the server's
+    // list is shorter by that many, so Next starts that much earlier and no page is passed unseen.
+    const gone = rows.filter((r) => {
+        const status = filters.status.length ? filters.status.includes(r.status) : filters.search !== null || r.status !== 'skipped';
+        const tag = !filters.tag.length || filters.tag.some((t) => (t === 'none' ? r.tags.length === 0 : r.tags.includes(t)));
+        // A skip counts as checked.
+        const checked = !filters.checked.length || filters.checked.includes(r.labeled_at || r.status === 'skipped' ? 'yes' : 'no');
+        return !(status && tag && checked);
+    }).length;
+    const pagination = useMemo(() => {
+        if (!pages.next_page_url || gone === 0) return pages;
+        const url = new URL(pages.next_page_url, window.location.origin);
+        url.searchParams.set('shift', String(Number(url.searchParams.get('shift') ?? 0) + gone));
+        return { ...pages, next_page_url: url.toString() };
+    }, [pages, gone]);
 
     const columns = useMemo(
         () =>
@@ -100,7 +152,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
                 onSort: (sort, direction) => navigate({ sort, direction }),
                 tagNames,
                 busy,
-                onToggleTag: (row, tag) => void setTag([row.id], tag, !row.tags.includes(tag)),
+                onToggleTag: toggleTag,
                 onPreview: setPreview,
             }),
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,6 +184,28 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
             flush
             actions={
                 <div className="flex items-center gap-2">
+                    <div className="flex items-center rounded-full border border-input p-0.5" role="group" aria-label="View">
+                        {(
+                            [
+                                ['table', Table2, 'Table'],
+                                ['grid', LayoutGrid, 'Photos'],
+                            ] as const
+                        ).map(([view, Icon, label]) => (
+                            <button
+                                key={view}
+                                type="button"
+                                aria-pressed={filters.view === view}
+                                onClick={() => filters.view !== view && navigate({ view, page: pages.current_page, shift: new URLSearchParams(window.location.search).get('shift') ?? undefined })}
+                                className={cn(
+                                    'flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors [&_svg]:size-3.5',
+                                    filters.view === view ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                <Icon />
+                                {label}
+                            </button>
+                        ))}
+                    </div>
                     <TableSearch
                         search={filters.search ? String(filters.search) : null}
                         placeholder="Page or scan number…"
@@ -178,7 +252,12 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
                         title="Status"
                         selected={filters.status}
                         onChange={(values) => navigate({ status: values, page: undefined })}
-                        options={(['done', 'todo', 'skipped'] as const).map((s) => ({ label: STATUS_LABELS[s], value: s, count: statusCounts[s] ?? 0 }))}
+                        options={(['done', 'todo', 'skipped'] as const).map((s) => ({
+                            // Skipped pages are out of the dataset; they show only when picked here.
+                            label: s === 'skipped' ? 'Skipped (not in dataset)' : STATUS_LABELS[s],
+                            value: s,
+                            count: statusCounts[s] ?? 0,
+                        }))}
                     />
                     <DataTableFacetedFilter
                         title="Checked"
@@ -232,6 +311,11 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
                             </DropdownMenuContent>
                         </DropdownMenu>
                     )}
+                    {grid && rows.length > 0 && (
+                        <Button variant="ghost" size="sm" className="rounded-full" onClick={() => table.toggleAllPageRowsSelected(!table.getIsAllPageRowsSelected())}>
+                            {table.getIsAllPageRowsSelected() ? 'Select none' : `Select all ${rows.length}`}
+                        </Button>
+                    )}
                     {error && <span className="text-sm text-destructive">{error}</span>}
                 </FilterBar>
             }
@@ -239,15 +323,46 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
             <Head title="Dataset" />
             <TrainingSummary groups={training} active={setActive} onSelect={selectSet} />
 
-            <DataTable
-                table={table}
-                columnsCount={columns.length}
-                pagination={pages}
-                onPerPageChange={(perPage) => navigate({ per_page: perPage })}
-                emptyMessage="No pages match these filters."
-                onRowClick={(row) => openEditor(row.id)}
+            {grid ? (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <PageGrid
+                        rows={rows}
+                        tagNames={tagNames}
+                        busy={busy}
+                        selected={new Set(selected)}
+                        onSelect={(row, on) => table.getRow(String(row.id)).toggleSelected(on)}
+                        onToggleTag={toggleTag}
+                        onSkip={(row, reason) => void setSkipped(row, reason)}
+                        onUnskip={(row) => void setSkipped(row, null)}
+                        onPreview={setPreview}
+                        onEdit={(row) => openEditor(row.id)}
+                        keysOn={preview === null}
+                        scrollKey={`${pages.current_page}|${JSON.stringify(filters)}`}
+                    />
+                    <DataTablePagination table={table} pagination={pagination} onPerPageChange={(perPage) => navigate({ per_page: perPage })} />
+                </div>
+            ) : (
+                <DataTable
+                    table={table}
+                    columnsCount={columns.length}
+                    pagination={pagination}
+                    onPerPageChange={(perPage) => navigate({ per_page: perPage })}
+                    emptyMessage="No pages match these filters."
+                    onRowClick={(row) => openEditor(row.id)}
+                />
+            )}
+            <PagePreviewDialog
+                row={preview}
+                rows={rows}
+                pageUrl={pageUrl}
+                tagNames={tagNames}
+                busy={busy}
+                plain={grid}
+                onToggleTag={toggleTag}
+                onMove={setPreview}
+                onClose={() => setPreview(null)}
+                onEdit={(row) => openEditor(row.id)}
             />
-            <PagePreviewDialog row={preview} pageUrl={pageUrl} onClose={() => setPreview(null)} onEdit={(row) => openEditor(row.id)} />
         </DashboardLayout>
     );
 }

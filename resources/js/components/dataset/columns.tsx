@@ -16,6 +16,8 @@ export interface DatasetRow {
     /** The page's file name in its old set. */
     stem: string | null;
     image_url: string | null;
+    /** A smaller picture, turned and cropped as the page is trained on. */
+    thumb_url: string;
     split: 'train' | 'val' | 'test';
     status: 'todo' | 'done' | 'skipped';
     skip_reason: string | null;
@@ -63,7 +65,16 @@ export function pageSubtitle(row: Pick<DatasetRow, 'translation_id' | 'origin' |
     return row.translation_id !== null ? `scan ${row.translation_id}` : (row.stem ?? '');
 }
 
-export const TAG_LABELS: Record<string, string> = { two_sided: 'Two-sided', side_light: 'Light from below / side', recheck: 'Recheck' };
+/** What kind of braille a page shows. `key` sets it in the photo grid, the large view and the labeling editor. */
+export const TAGS: Record<string, { label: string; hint: string; key: string }> = {
+    two_sided: { label: 'Two-sided', hint: 'The back’s dents show between the dots. Label only the raised side.', key: 't' },
+    box_braille: { label: 'Box braille', hint: 'Braille on a box or other packaging', key: 'o' },
+    pc_screen: { label: 'PC screen', hint: 'A photo of a computer screen', key: 'p' },
+    screenshot: { label: 'Screenshot', hint: 'A picture taken on the device itself, no camera', key: 's' },
+    plate: { label: 'Plate', hint: 'A sign or a plate', key: 'l' },
+};
+
+export const TAG_LABELS: Record<string, string> = Object.fromEntries(Object.entries(TAGS).map(([tag, { label }]) => [tag, label]));
 
 export const STATUS_LABELS: Record<DatasetRow['status'], string> = { todo: 'To label', done: 'Labeled', skipped: 'Skipped' };
 
@@ -72,6 +83,7 @@ export const SKIP_LABELS: Record<string, string> = {
     unreadable: 'unreadable',
     rotated: 'turned',
     duplicate: 'duplicate',
+    check_later: 'check later',
     other: 'other',
 };
 

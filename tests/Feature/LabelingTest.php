@@ -106,7 +106,7 @@ class LabelingTest extends TestCase
             ->putJson(route('admin.labeling.save', $top), [
                 'cells' => [[10, 10, 24, 30, 5], [30, 10, 44, 30, 63]],
                 'edits' => ['deleted' => 4],
-                'tags' => ['two_sided', 'side_light', 'two_sided'],
+                'tags' => ['two_sided', 'plate', 'two_sided'],
                 'seconds' => 42,
             ])
             ->assertOk()
@@ -117,7 +117,7 @@ class LabelingTest extends TestCase
         $this->assertSame('done', $top->status);
         $this->assertSame([[10, 10, 24, 30, 5], [30, 10, 44, 30, 63]], $top->cellList());
         $this->assertSame(42, $top->seconds);
-        $this->assertSame(['two_sided', 'side_light'], $top->tags);
+        $this->assertSame(['two_sided', 'plate'], $top->tags);
 
         $this->actingAs($this->admin, 'admin')
             ->putJson(route('admin.labeling.save', $other), ['cells' => [[10, 10, 24, 30, 5]], 'tags' => ['dark']])
@@ -145,7 +145,7 @@ class LabelingTest extends TestCase
         [$keep, $junk] = LabelPage::query()->orderBy('id')->get();
 
         $this->actingAs($this->admin, 'admin')->postJson(route('admin.labeling.skip', $junk), ['reason' => 'not_braille'])->assertOk();
-        $this->actingAs($this->admin, 'admin')->putJson(route('admin.labeling.save', $keep), ['cells' => [[100, 150, 120, 180, 9]], 'tags' => ['side_light']])->assertOk();
+        $this->actingAs($this->admin, 'admin')->putJson(route('admin.labeling.save', $keep), ['cells' => [[100, 150, 120, 180, 9]], 'tags' => ['plate']])->assertOk();
         $this->assertSame('not_braille', $junk->fresh()->skip_reason);
 
         $dir = sys_get_temp_dir().'/labels-'.uniqid();
@@ -159,7 +159,7 @@ class LabelingTest extends TestCase
             $patterns = json_decode(File::get("{$dir}/bench/human_test/patterns/hl_keep.patterns.json"), true);
         }
         $this->assertSame(9, $patterns['cells'][0]['pattern']);
-        $this->assertSame(['side_light'], $patterns['tags']);
+        $this->assertSame(['plate'], $patterns['tags']);
         $this->assertCount(1, File::allFiles($dir.'/'.($split ? 'det/images' : 'bench/human_test/images')));
         File::deleteDirectory($dir);
     }
@@ -170,7 +170,7 @@ class LabelingTest extends TestCase
         $this->scan($this->cells(6), 'p2');
         $this->artisan('labels:queue');
         [$a, $b] = LabelPage::query()->orderBy('id')->get();
-        $this->actingAs($this->admin, 'admin')->putJson(route('admin.labeling.save', $a), ['cells' => [[10, 10, 24, 30, 5]], 'tags' => ['side_light']])->assertOk();
+        $this->actingAs($this->admin, 'admin')->putJson(route('admin.labeling.save', $a), ['cells' => [[10, 10, 24, 30, 5]], 'tags' => ['plate']])->assertOk();
 
         $this->actingAs($this->admin, 'admin')
             ->get(route('admin.dataset'))
@@ -180,11 +180,11 @@ class LabelingTest extends TestCase
         $this->actingAs($this->admin, 'admin')
             ->patchJson(route('admin.dataset.tags'), ['ids' => [$a->id, $b->id], 'tag' => 'two_sided', 'on' => true])
             ->assertOk();
-        $this->assertSame(['two_sided', 'side_light'], $a->fresh()->tags);
+        $this->assertSame(['two_sided', 'plate'], $a->fresh()->tags);
         $this->assertSame(['two_sided'], $b->fresh()->tags);
 
         $this->actingAs($this->admin, 'admin')
-            ->patchJson(route('admin.dataset.tags'), ['ids' => [$a->id], 'tag' => 'side_light', 'on' => false])
+            ->patchJson(route('admin.dataset.tags'), ['ids' => [$a->id], 'tag' => 'plate', 'on' => false])
             ->assertOk();
         $this->assertSame(['two_sided'], $a->fresh()->tags);
         $this->assertSame('done', $a->fresh()->status);

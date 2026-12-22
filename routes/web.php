@@ -102,8 +102,10 @@ Route::prefix(config('braille.admin_path'))
             Route::get('labeling/detector.onnx', [LabelingController::class, 'detector'])->name('labeling.detector');
             Route::get('labeling/{labelPage}', [LabelingController::class, 'show'])->name('labeling.show');
             Route::get('labeling/{labelPage}/photo', [LabelingController::class, 'photo'])->name('labeling.photo');
+            Route::get('labeling/{labelPage}/thumb', [LabelingController::class, 'thumb'])->name('labeling.thumb');
             Route::put('labeling/{labelPage}', [LabelingController::class, 'save'])->name('labeling.save');
             Route::post('labeling/{labelPage}/skip', [LabelingController::class, 'skip'])->name('labeling.skip');
+            Route::post('labeling/{labelPage}/unskip', [LabelingController::class, 'unskip'])->name('labeling.unskip');
             Route::post('labeling/{labelPage}/read', [LabelingController::class, 'read'])->name('labeling.read');
 
             // Website: home page stories and contact page messages.

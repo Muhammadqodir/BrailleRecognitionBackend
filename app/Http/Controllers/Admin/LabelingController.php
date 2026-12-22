@@ -8,6 +8,7 @@ use App\Support\BrailleReader;
 use App\Support\LabelQueue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -100,7 +101,7 @@ class LabelingController extends Controller
             'split' => $labelPage->split,
             'status' => $labelPage->status,
             'skip_reason' => $labelPage->skip_reason,
-            'tags' => $labelPage->tags ?? [],
+            'tags' => $labelPage->tagList(),
             // Clockwise; saved cells are in the turned photo, model cells and suggestions are not.
             'rotation' => $labelPage->rotation ?? 0,
             // [x1, y1, x2, y2] kept of the turned photo, null = all of it.
@@ -128,6 +129,15 @@ class LabelingController extends Controller
         abort_unless($labelPage->isOld() && ($file = $labelPage->photoFile()), 404);
 
         return response()->file($file, ['Cache-Control' => 'private, max-age=604800']);
+    }
+
+    /** The page as it is trained on (turned and cropped), small enough for the Dataset page's photo grid. */
+    public function thumb(LabelPage $labelPage): BinaryFileResponse
+    {
+        $file = $labelPage->thumbFile();
+        abort_unless($file !== null, 404);
+
+        return response()->file($file, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=604800']);
     }
 
     public function save(Request $request, LabelPage $labelPage): JsonResponse
@@ -200,6 +210,28 @@ class LabelingController extends Controller
         ]);
 
         return response()->json(['next_id' => $this->afterId($labelPage), 'stats' => $this->stats()]);
+    }
+
+    /**
+     * Takes a skip back: the page is labeled again if it has cells, else to
+     * label. `labeled_at` is when it was checked before the skip, null if it
+     * never was: a mistaken skip must not make a page count as checked.
+     */
+    public function unskip(Request $request, LabelPage $labelPage): JsonResponse
+    {
+        $data = $request->validate(['labeled_at' => ['nullable', 'date']]);
+        abort_unless($labelPage->status === 'skipped', 409, 'This page is not skipped.');
+
+        $labeled = $labelPage->cells !== null;
+        $checked = $labeled && isset($data['labeled_at']) ? Carbon::parse($data['labeled_at'])->setTimezone(config('app.timezone')) : null;
+        $labelPage->update([
+            'status' => $labeled ? 'done' : 'todo',
+            'skip_reason' => null,
+            'labeled_at' => $checked,
+            'admin_id' => $checked ? $labelPage->admin_id : null,
+        ]);
+
+        return response()->json(['data' => ['status' => $labelPage->status, 'labeled_at' => $labelPage->labeled_at]]);
     }
 
     /** The cells on the page now, read as text the way the app would. */

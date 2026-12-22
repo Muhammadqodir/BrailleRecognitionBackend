@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Paginated } from '@/types';
 
-const PAGE_SIZES = [10, 20, 30, 50];
+const PAGE_SIZES = [10, 20, 30, 50, 100];
 
 interface DataTablePaginationProps<TData> {
     table: Table<TData>;
