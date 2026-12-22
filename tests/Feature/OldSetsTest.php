@@ -66,7 +66,7 @@ class OldSetsTest extends TestCase
         $this->assertFileExists(storage_path('app/'.$bench->image_path));
         $this->assertStringNotContainsString(' ', $bench->image_path);
 
-        // On the Dataset page, with the summary of what training uses; the source filter finds them.
+        // On the Dataset page, the source filter finds them.
         $this->actingAs($admin, 'admin')->get(route('admin.dataset', ['source' => ['angelina']]))
             ->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('dataset')
@@ -75,8 +75,7 @@ class OldSetsTest extends TestCase
                 ->where('pages.data.0.origin', 'angelina_uploaded_test')
                 ->where('pages.data.0.translation_id', null)
                 ->where('pages.data.0.cells', 1)
-                ->where('sourceCounts.app_2025', 1)
-                ->has('training', 1));
+                ->where('sourceCounts.app_2025', 1));
 
         // The editor opens them; the photo is served to admins only.
         $this->actingAs($admin, 'admin')->getJson(route('admin.labeling.show', $train))
@@ -140,7 +139,7 @@ class OldSetsTest extends TestCase
             ->get(route('admin.labeling', ['review' => 1, 'source' => ['angelina', 'app_2025'], 'sort' => 'id', 'direction' => 'asc', 'page' => $bench->id]))
             ->assertInertia(fn (Assert $p) => $p->where('startId', $bench->id)->where('review.query', 'source%5B0%5D=angelina&source%5B1%5D=app_2025&sort=id&direction=asc&review=1'));
         $this->actingAs($admin, 'admin')
-            ->get(route('admin.labeling', ['review' => 1, 'origin' => ['old_train'], 'page' => $bench->id]))
+            ->get(route('admin.labeling', ['review' => 1, 'source' => ['app_2025'], 'page' => $bench->id]))
             ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$train->id])->where('startId', $train->id));
 
         // Nothing picked: no page.
@@ -156,12 +155,6 @@ class OldSetsTest extends TestCase
         $all = ['review' => 1, 'source' => ['app_2025', 'angelina'], 'sort' => 'id', 'direction' => 'asc'];
         $this->actingAs($admin, 'admin')->get(route('admin.labeling', $all))
             ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$train->id, $bench->id])->where('review.checked', [$train->id])->where('startId', $bench->id));
-        // ...and the Checked filter leaves checked pages out, on the table and in the review.
-        $this->actingAs($admin, 'admin')->get(route('admin.labeling', [...$all, 'checked' => ['no']]))
-            ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$bench->id])->where('review.checked', []));
-        $this->actingAs($admin, 'admin')->get(route('admin.dataset', ['source' => ['app_2025', 'angelina'], 'checked' => ['yes']]))
-            ->assertInertia(fn (Assert $p) => $p->has('pages.data', 1)->where('pages.data.0.id', $train->id)
-                ->where('checkedCounts', ['yes' => 1, 'no' => 1])->where('filters.checked', ['yes']));
         // All checked: it starts from the top.
         $this->actingAs($admin, 'admin')->putJson(route('admin.labeling.save', $bench), ['cells' => [[5, 5, 25, 35, 7]]])->assertOk();
         $this->actingAs($admin, 'admin')->get(route('admin.labeling', $all))->assertInertia(fn (Assert $p) => $p->where('startId', $train->id));
@@ -179,16 +172,18 @@ class OldSetsTest extends TestCase
         $this->actingAs($admin, 'admin')->get(route('admin.dataset'))
             ->assertInertia(fn (Assert $p) => $p->has('pages.data', 1)->where('pages.data.0.id', $bench->id)
                 ->where('sourceCounts', [$bench->source => 1])->where('splitCounts', [$bench->split => 1])
-                ->where('checkedCounts', ['yes' => 0, 'no' => 1])->where('statusCounts', ['done' => 1, 'skipped' => 1])
-                ->has('training', 1));
+                ->where('statusCounts', ['done' => 1, 'skipped' => 1])->where('reasonCounts', ['not_braille' => 1]));
         $this->actingAs($admin, 'admin')->get(route('admin.labeling', ['review' => 1]))
             ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$bench->id]));
 
-        // ...but still there under the Skipped status and by its number, to undo a wrong skip.
-        foreach ([['status' => ['skipped']], ['search' => $train->id]] as $query) {
+        // ...but still there under the Skipped status, by its reason and by its number, to undo a wrong skip.
+        foreach ([['status' => ['skipped']], ['reason' => ['not_braille', 'other']], ['search' => $train->id]] as $query) {
             $this->actingAs($admin, 'admin')->get(route('admin.dataset', $query))
                 ->assertInertia(fn (Assert $p) => $p->has('pages.data', 1)->where('pages.data.0.id', $train->id));
         }
+        $this->actingAs($admin, 'admin')->get(route('admin.dataset', ['reason' => ['duplicate']]))->assertInertia(fn (Assert $p) => $p->has('pages.data', 0));
+        $this->actingAs($admin, 'admin')->get(route('admin.labeling', ['review' => 1, 'reason' => ['not_braille']]))
+            ->assertInertia(fn (Assert $p) => $p->where('review.ids', [$train->id])->where('review.query', fn ($q) => str_contains($q, 'reason')));
         $this->actingAs($admin, 'admin')->putJson(route('admin.labeling.save', $train), ['cells' => [[5, 5, 25, 35, 7]]])->assertOk();
         $this->actingAs($admin, 'admin')->get(route('admin.dataset'))->assertInertia(fn (Assert $p) => $p->has('pages.data', 2));
     }
@@ -283,17 +278,17 @@ class OldSetsTest extends TestCase
             $page('d', 'dsbi', 'dsbi_scans', 'test', 'done', false),
             $page('e', 'phone', null, 'train', 'done', true),
             $page('f', 'phone', null, 'test', 'done', true),
+            $page('i', 'angelina', 'old_val', 'val', 'done', false),
         ];
         $page('g', 'app_2025', 'old_train', 'train', 'done', false);
         $page('h', 'app_2025', 'old_train', 'train', 'skipped', true);
-        $page('i', 'angelina', 'old_val', 'val', 'done', false);
         $page('j', 'phone', null, 'train', 'todo', false);
         $this->actingAs($admin, 'admin');
 
         $list = ['ready' => 1, 'sort' => 'id', 'direction' => 'asc'];
         $this->get(route('admin.dataset', $list))->assertInertia(fn (Assert $p) => $p
             ->where('pages.data', fn ($rows) => collect($rows)->pluck('id')->all() === $ready)
-            ->where('readyCount', 6)->where('filters.ready', true));
+            ->where('readyCount', 7)->where('filters.ready', true));
         $this->get(route('admin.dataset', [...$list, 'split' => ['test']]))->assertInertia(fn (Assert $p) => $p->has('pages.data', 2));
         $this->get(route('admin.labeling', [...$list, 'review' => 1]))->assertInertia(fn (Assert $p) => $p
             ->where('review.ids', $ready)->where('review.query', fn ($q) => str_contains($q, 'ready=1')));

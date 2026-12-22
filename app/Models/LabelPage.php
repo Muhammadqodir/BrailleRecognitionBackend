@@ -105,18 +105,17 @@ class LabelPage extends Model
     }
 
     /**
-     * The pages a training run uses, to train or to test: hand-labeled phone
-     * scans, 2025 app scans somebody has checked, and AngelinaDataset and
-     * DSBI (labeled by people) without their old validation pages.
+     * The pages a training run uses, to train or to test: every labeled one.
+     * A 2025 app scan is labeled once somebody has saved it; AngelinaDataset
+     * and DSBI came labeled by people, their old validation pages included.
      *
      * @param  Builder<LabelPage>  $query
      */
     public function scopeReady(Builder $query): void
     {
         $query->where('status', 'done')->where(fn (Builder $q) => $q
-            ->where('source', 'phone')
-            ->orWhere(fn (Builder $w) => $w->where('source', 'app_2025')->whereNotNull('labeled_at'))
-            ->orWhere(fn (Builder $w) => $w->whereIn('source', ['angelina', 'dsbi'])->where('origin', '!=', 'old_val')));
+            ->where('source', '!=', 'app_2025')
+            ->orWhereNotNull('labeled_at'));
     }
 
     public function translation(): BelongsTo

@@ -9,10 +9,9 @@ import { DataTableFacetedFilter } from '@/components/data-table/data-table-facet
 import { FilterBar } from '@/components/data-table/filter-bar';
 import { TableSearch } from '@/components/data-table/table-search';
 import { useDataTable } from '@/components/data-table/use-data-table';
-import { getDatasetColumns, SOURCE_LABELS, STATUS_LABELS, TAG_LABELS, type DatasetRow, type DatasetSource } from '@/components/dataset/columns';
+import { getDatasetColumns, SKIP_LABELS, SOURCE_LABELS, STATUS_LABELS, TAG_LABELS, type DatasetRow, type DatasetSource } from '@/components/dataset/columns';
 import { PageGrid } from '@/components/dataset/page-grid';
 import { PagePreviewDialog } from '@/components/dataset/page-preview-dialog';
-import { TrainingSummary, type SetFilter, type TrainingGroup } from '@/components/dataset/training-summary';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -28,10 +27,9 @@ interface DatasetFilters {
     ready: true | null;
     split: string[];
     source: string[];
-    origin: string[];
     status: string[];
-    /** yes: saved or skipped on the labeling page; no: not looked at yet. */
-    checked: string[];
+    /** Why pages were skipped. */
+    reason: string[];
     tag: string[];
     sort: string;
     direction: SortDirection;
@@ -43,19 +41,21 @@ interface DatasetProps {
     pages: Paginated<DatasetRow>;
     splitCounts: Record<string, number>;
     sourceCounts: Record<string, number>;
-    checkedCounts: Record<string, number>;
     readyCount: number;
-    training: TrainingGroup[];
     statusCounts: Record<string, number>;
+    reasonCounts: Record<string, number>;
+    skipReasons: string[];
     tagCounts: Record<string, number>;
     tagNames: string[];
     filters: DatasetFilters;
 }
 
-export default function Dataset({ pages, splitCounts, sourceCounts, checkedCounts, readyCount, training, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export default function Dataset({ pages, splitCounts, sourceCounts, readyCount, statusCounts, reasonCounts, skipReasons, tagCounts, tagNames, filters }: DatasetProps) {
     const { routes } = usePage<SharedProps>().props;
     // The editor opens in its own tab; coming back shows the page's new status.
-    const refreshOnReturn = useRefreshOnReturn(['pages', 'splitCounts', 'sourceCounts', 'statusCounts', 'checkedCounts', 'readyCount', 'tagCounts', 'training']);
+    const refreshOnReturn = useRefreshOnReturn(['pages', 'splitCounts', 'sourceCounts', 'statusCounts', 'reasonCounts', 'readyCount', 'tagCounts']);
     const openEditor = (id: number) => {
         refreshOnReturn();
         window.open(`${routes.labeling}?page=${id}`, '_blank', 'noopener');
@@ -65,7 +65,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
         const query = new URLSearchParams({ review: '1', sort: filters.sort, direction: filters.direction });
         if (filters.search !== null) query.set('search', String(filters.search));
         if (filters.ready) query.set('ready', '1');
-        for (const key of ['split', 'source', 'origin', 'status', 'checked', 'tag'] as const) {
+        for (const key of ['split', 'source', 'status', 'reason', 'tag'] as const) {
             for (const v of filters[key]) query.append(`${key}[]`, v);
         }
         refreshOnReturn();
@@ -136,11 +136,10 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
     // Pages changed here so that the filters no longer pick them: they stay on screen, but the server's
     // list is shorter by that many, so Next starts that much earlier and no page is passed unseen.
     const gone = rows.filter((r) => {
-        const status = filters.status.length ? filters.status.includes(r.status) : filters.search !== null || r.status !== 'skipped';
+        const status = filters.status.length ? filters.status.includes(r.status) : filters.reason.length > 0 || filters.search !== null || r.status !== 'skipped';
         const tag = !filters.tag.length || filters.tag.some((t) => (t === 'none' ? r.tags.length === 0 : r.tags.includes(t)));
-        // A skip counts as checked.
-        const checked = !filters.checked.length || filters.checked.includes(r.labeled_at || r.status === 'skipped' ? 'yes' : 'no');
-        return !(status && tag && checked && (!filters.ready || r.status === 'done'));
+        const reason = !filters.reason.length || (r.status === 'skipped' && filters.reason.includes(r.skip_reason ?? ''));
+        return !(status && tag && reason && (!filters.ready || r.status === 'done'));
     }).length;
     const pagination = useMemo(() => {
         if (!pages.next_page_url || gone === 0) return pages;
@@ -171,17 +170,9 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
         filters.search !== null ||
         filters.split.length > 0 ||
         filters.source.length > 0 ||
-        filters.origin.length > 0 ||
         filters.status.length > 0 ||
-        filters.checked.length > 0 ||
+        filters.reason.length > 0 ||
         filters.tag.length > 0;
-
-    // A set in the summary is a combination of filters; it is lit when exactly those are on.
-    const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((v) => b.includes(v));
-    const setActive = (f: SetFilter) =>
-        same(f.source, filters.source) && same(f.origin, filters.origin) && same(f.split, filters.split) && same(f.status, filters.status) && filters.tag.length === 0 && filters.search === null;
-    const selectSet = (f: SetFilter) =>
-        navigate(setActive(f) ? { source: [], origin: [], split: [], status: [], page: undefined } : { source: [], origin: [], split: [], status: [], tag: [], search: undefined, ...f, page: undefined });
 
     return (
         <DashboardLayout
@@ -250,22 +241,22 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
                 >
                     <label
                         className="flex h-8 cursor-pointer items-center gap-2 rounded-full border border-input px-3 text-sm font-medium transition-colors hover:bg-muted has-data-[state=checked]:bg-muted"
-                        title="Used for training and testing: hand-labeled phone scans, 2025 app scans checked by hand, AngelinaDataset and DSBI"
+                        title="Used for training and testing: every labeled page"
                     >
-                        <Checkbox checked={filters.ready === true} onCheckedChange={(on) => navigate({ ready: on === true ? 1 : undefined, page: undefined })} />
+                        <Checkbox checked={filters.ready === true} onCheckedChange={(on) => navigate({ ready: on === true ? 1 : undefined, ...(on === true && { reason: [], status: filters.status.filter((s) => s !== 'skipped') }), page: undefined })} />
                         Ready
                         <span className="text-xs text-muted-foreground tabular-nums">{readyCount.toLocaleString()}</span>
                     </label>
                     <DataTableFacetedFilter
                         title="Source"
                         selected={filters.source}
-                        onChange={(values) => navigate({ source: values, origin: [], page: undefined })}
+                        onChange={(values) => navigate({ source: values, page: undefined })}
                         options={(Object.keys(SOURCE_LABELS) as DatasetSource[]).map((s) => ({ label: SOURCE_LABELS[s], value: s, count: sourceCounts[s] ?? 0 }))}
                     />
                     <DataTableFacetedFilter
                         title="Status"
                         selected={filters.status}
-                        onChange={(values) => navigate({ status: values, page: undefined })}
+                        onChange={(values) => navigate({ status: values, reason: values.includes('skipped') ? filters.reason : [], page: undefined })}
                         options={(['done', 'todo', 'skipped'] as const).map((s) => ({
                             // Skipped pages are out of the dataset; they show only when picked here.
                             label: s === 'skipped' ? 'Skipped (not in dataset)' : STATUS_LABELS[s],
@@ -274,13 +265,11 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
                         }))}
                     />
                     <DataTableFacetedFilter
-                        title="Checked"
-                        selected={filters.checked}
-                        onChange={(values) => navigate({ checked: values, page: undefined })}
-                        options={[
-                            { label: 'Not checked yet', value: 'no', count: checkedCounts.no ?? 0 },
-                            { label: 'Checked by hand', value: 'yes', count: checkedCounts.yes ?? 0 },
-                        ]}
+                        title="Skip reason"
+                        selected={filters.reason}
+                        // Only skipped pages have one, so picking it lists those.
+                        onChange={(values) => navigate({ reason: values, status: values.length ? ['skipped'] : [], ready: undefined, page: undefined })}
+                        options={skipReasons.map((r) => ({ label: capitalize(SKIP_LABELS[r] ?? r), value: r, count: reasonCounts[r] ?? 0 }))}
                     />
                     <DataTableFacetedFilter
                         title="Split"
@@ -335,8 +324,6 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
             }
         >
             <Head title="Dataset" />
-            <TrainingSummary groups={training} active={setActive} onSelect={selectSet} />
-
             {grid ? (
                 <div className="flex min-h-0 flex-1 flex-col">
                     <PageGrid

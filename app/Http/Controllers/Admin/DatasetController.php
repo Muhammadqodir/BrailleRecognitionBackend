@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,7 +17,7 @@ use Inertia\Response;
  * queue's phone scans and the pages of the old sets, each with its split and
  * status, what was changed on it, and its tags, which can be fixed here
  * without opening the page. Skipped pages are not part of the dataset: they
- * show only when asked for, by the Skipped status or by number. Their rows
+ * show only when asked for, by the Skipped status, a skip reason or by number. Their rows
  * stay, or the nightly labels:queue would queue the same scans again.
  */
 class DatasetController extends Controller
@@ -77,13 +76,10 @@ class DatasetController extends Controller
             'pages' => [...$pages->toArray(), 'total' => $total],
             'splitCounts' => $count($kept(), 'split'),
             'sourceCounts' => $count($kept(), 'source'),
-            'checkedCounts' => [
-                'yes' => $kept()->whereNotNull('labeled_at')->count(),
-                'no' => $kept()->whereNull('labeled_at')->count(),
-            ],
             'readyCount' => LabelPage::query()->ready()->count(),
-            'training' => $this->training(),
             'statusCounts' => $count(LabelPage::query(), 'status'),
+            'reasonCounts' => $count(LabelPage::query()->where('status', 'skipped')->whereNotNull('skip_reason'), 'skip_reason'),
+            'skipReasons' => LabelPage::SKIP_REASONS,
             'tagCounts' => collect(LabelPage::TAGS)->mapWithKeys(fn ($tag) => [$tag => $kept()->whereJsonContains('tags', $tag)->count()]),
             'tagNames' => LabelPage::TAGS,
             'filters' => [...$filters, 'per_page' => $perPage, 'view' => $view],
@@ -94,7 +90,7 @@ class DatasetController extends Controller
      * The pages the table's filters pick, in the table's order, and the
      * filters as read. The labeling page's review walks the same list.
      *
-     * @return array{0: Builder<LabelPage>, 1: array{search: int|null, ready: true|null, split: list<string>, source: list<string>, origin: list<string>, status: list<string>, checked: list<string>, tag: list<string>, sort: string, direction: string}}
+     * @return array{0: Builder<LabelPage>, 1: array{search: int|null, ready: true|null, split: list<string>, source: list<string>, status: list<string>, reason: list<string>, tag: list<string>, sort: string, direction: string}}
      */
     public static function filtered(Request $request): array
     {
@@ -102,11 +98,10 @@ class DatasetController extends Controller
         $direction = $request->string('direction')->value() === 'asc' ? 'asc' : 'desc';
         $splits = array_values(array_intersect((array) $request->input('split', []), LabelPage::SPLITS));
         $sources = array_values(array_intersect((array) $request->input('source', []), LabelPage::SOURCES));
-        $origins = array_values(array_filter((array) $request->input('origin', []), 'is_string'));
         $statuses = array_values(array_intersect((array) $request->input('status', []), LabelPage::STATUSES));
         $tags = array_values(array_intersect((array) $request->input('tag', []), [...LabelPage::TAGS, 'none']));
-        // yes: someone saved or skipped it on the labeling page; no: not looked at yet.
-        $checked = array_values(array_intersect((array) $request->input('checked', []), ['yes', 'no']));
+        // Why a page was skipped: picks skipped pages only.
+        $reasons = array_values(array_intersect((array) $request->input('reason', []), LabelPage::SKIP_REASONS));
         $search = $request->integer('search') ?: null;
         $ready = $request->boolean('ready');
 
@@ -115,11 +110,9 @@ class DatasetController extends Controller
             ->when($ready, fn (Builder $q) => $q->ready())
             ->when($splits !== [], fn (Builder $q) => $q->whereIn('split', $splits))
             ->when($sources !== [], fn (Builder $q) => $q->whereIn('source', $sources))
-            ->when($origins !== [], fn (Builder $q) => $q->whereIn('origin', $origins))
             ->when($statuses !== [], fn (Builder $q) => $q->whereIn('status', $statuses))
-            ->when($statuses === [] && ! $search, fn (Builder $q) => $q->where('status', '!=', 'skipped'))
-            ->when($checked === ['yes'], fn (Builder $q) => $q->whereNotNull('labeled_at'))
-            ->when($checked === ['no'], fn (Builder $q) => $q->whereNull('labeled_at'))
+            ->when($statuses === [] && $reasons === [] && ! $search, fn (Builder $q) => $q->where('status', '!=', 'skipped'))
+            ->when($reasons !== [], fn (Builder $q) => $q->where('status', 'skipped')->whereIn('skip_reason', $reasons))
             ->when($tags !== [], fn (Builder $q) => $q->where(function (Builder $w) use ($tags) {
                 foreach ($tags as $tag) {
                     if ($tag === 'none') {
@@ -137,43 +130,12 @@ class DatasetController extends Controller
             'ready' => $ready ?: null,
             'split' => $splits,
             'source' => $sources,
-            'origin' => $origins,
             'status' => $statuses,
-            'checked' => $checked,
+            'reason' => $reasons,
             'tag' => $tags,
             'sort' => $sort,
             'direction' => $direction,
         ]];
-    }
-
-    /**
-     * What a training run uses, set by set: labeled pages and cells per
-     * source, origin and split. Hand-labeled pages: train (a few people's
-     * held out at export to pick the best epoch) and test (human_test).
-     * Old sets: old_train is trained on, old_val is not used since H1, the
-     * benchmarks are test sets. Counted once a minute at most.
-     *
-     * @return list<array{source: string, origin: string|null, split: string, pages: int, cells: int}>
-     */
-    private function training(): array
-    {
-        $stamp = LabelPage::query()->where('status', 'done')->selectRaw('COUNT(*) as n, MAX(updated_at) as t')->first();
-
-        return Cache::remember('dataset.training.'.md5($stamp->n.'|'.$stamp->t), 600, function () {
-            $groups = [];
-            LabelPage::query()->where('status', 'done')->select(['id', 'source', 'origin', 'split', 'cells'])
-                ->chunkById(300, function ($pages) use (&$groups) {
-                    foreach ($pages as $page) {
-                        $key = "{$page->source}|{$page->origin}|{$page->split}";
-                        $groups[$key] ??= ['source' => $page->source, 'origin' => $page->origin, 'split' => $page->split, 'pages' => 0, 'cells' => 0];
-                        $groups[$key]['pages']++;
-                        // Count the cells without decoding them: one '[' opens the list, one each cell.
-                        $groups[$key]['cells'] += max(0, substr_count((string) $page->cells, '[') - 1);
-                    }
-                });
-
-            return array_values($groups);
-        });
     }
 
     /** Sets or clears one tag on one or more pages. */
