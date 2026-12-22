@@ -243,7 +243,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, readyCount, 
                         className="flex h-8 cursor-pointer items-center gap-2 rounded-full border border-input px-3 text-sm font-medium transition-colors hover:bg-muted has-data-[state=checked]:bg-muted"
                         title="Used for training and testing: every labeled page"
                     >
-                        <Checkbox checked={filters.ready === true} onCheckedChange={(on) => navigate({ ready: on === true ? 1 : undefined, ...(on === true && { reason: [], status: filters.status.filter((s) => s !== 'skipped') }), page: undefined })} />
+                        <Checkbox checked={filters.ready === true} onCheckedChange={(on) => navigate({ ready: on === true ? 1 : undefined, ...(on === true && { reason: [], status: [] }), page: undefined })} />
                         Ready
                         <span className="text-xs text-muted-foreground tabular-nums">{readyCount.toLocaleString()}</span>
                     </label>
@@ -256,7 +256,15 @@ export default function Dataset({ pages, splitCounts, sourceCounts, readyCount, 
                     <DataTableFacetedFilter
                         title="Status"
                         selected={filters.status}
-                        onChange={(values) => navigate({ status: values, reason: values.includes('skipped') ? filters.reason : [], page: undefined })}
+                        // Ready pages are all labeled, so asking for any other status turns Ready off instead of listing nothing.
+                        onChange={(values) =>
+                            navigate({
+                                status: values,
+                                reason: values.includes('skipped') ? filters.reason : [],
+                                ready: filters.ready && values.every((s) => s === 'done') ? 1 : undefined,
+                                page: undefined,
+                            })
+                        }
                         options={(['done', 'todo', 'skipped'] as const).map((s) => ({
                             // Skipped pages are out of the dataset; they show only when picked here.
                             label: s === 'skipped' ? 'Skipped (not in dataset)' : STATUS_LABELS[s],
