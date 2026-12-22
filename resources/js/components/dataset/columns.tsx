@@ -158,7 +158,7 @@ export function getDatasetColumns({ sort, direction, onSort, tagNames, busy, onT
                             onPreview(row.original);
                         }}
                     >
-                        <ScanThumb url={row.original.image_url} className="size-9" />
+                        <ScanThumb url={row.original.thumb_url} className="size-9" />
                     </button>
                     <div className="min-w-0">
                         <div className="font-medium tabular-nums">#{row.original.id}</div>
