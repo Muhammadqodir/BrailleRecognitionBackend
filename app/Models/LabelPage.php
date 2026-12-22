@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\LabelQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\File;
@@ -101,6 +102,21 @@ class LabelPage extends Model
     public function tagList(): array
     {
         return array_values(array_intersect(self::TAGS, $this->tags ?? []));
+    }
+
+    /**
+     * The pages a training run uses, to train or to test: hand-labeled phone
+     * scans, 2025 app scans somebody has checked, and AngelinaDataset and
+     * DSBI (labeled by people) without their old validation pages.
+     *
+     * @param  Builder<LabelPage>  $query
+     */
+    public function scopeReady(Builder $query): void
+    {
+        $query->where('status', 'done')->where(fn (Builder $q) => $q
+            ->where('source', 'phone')
+            ->orWhere(fn (Builder $w) => $w->where('source', 'app_2025')->whereNotNull('labeled_at'))
+            ->orWhere(fn (Builder $w) => $w->whereIn('source', ['angelina', 'dsbi'])->where('origin', '!=', 'old_val')));
     }
 
     public function translation(): BelongsTo

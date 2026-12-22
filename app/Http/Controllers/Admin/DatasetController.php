@@ -81,6 +81,7 @@ class DatasetController extends Controller
                 'yes' => $kept()->whereNotNull('labeled_at')->count(),
                 'no' => $kept()->whereNull('labeled_at')->count(),
             ],
+            'readyCount' => LabelPage::query()->ready()->count(),
             'training' => $this->training(),
             'statusCounts' => $count(LabelPage::query(), 'status'),
             'tagCounts' => collect(LabelPage::TAGS)->mapWithKeys(fn ($tag) => [$tag => $kept()->whereJsonContains('tags', $tag)->count()]),
@@ -93,7 +94,7 @@ class DatasetController extends Controller
      * The pages the table's filters pick, in the table's order, and the
      * filters as read. The labeling page's review walks the same list.
      *
-     * @return array{0: Builder<LabelPage>, 1: array{search: int|null, split: list<string>, source: list<string>, origin: list<string>, status: list<string>, checked: list<string>, tag: list<string>, sort: string, direction: string}}
+     * @return array{0: Builder<LabelPage>, 1: array{search: int|null, ready: true|null, split: list<string>, source: list<string>, origin: list<string>, status: list<string>, checked: list<string>, tag: list<string>, sort: string, direction: string}}
      */
     public static function filtered(Request $request): array
     {
@@ -107,9 +108,11 @@ class DatasetController extends Controller
         // yes: someone saved or skipped it on the labeling page; no: not looked at yet.
         $checked = array_values(array_intersect((array) $request->input('checked', []), ['yes', 'no']));
         $search = $request->integer('search') ?: null;
+        $ready = $request->boolean('ready');
 
         $query = LabelPage::query()
             ->when($search, fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('id', $search)->orWhere('translation_id', $search)))
+            ->when($ready, fn (Builder $q) => $q->ready())
             ->when($splits !== [], fn (Builder $q) => $q->whereIn('split', $splits))
             ->when($sources !== [], fn (Builder $q) => $q->whereIn('source', $sources))
             ->when($origins !== [], fn (Builder $q) => $q->whereIn('origin', $origins))
@@ -131,6 +134,7 @@ class DatasetController extends Controller
 
         return [$query, [
             'search' => $search,
+            'ready' => $ready ?: null,
             'split' => $splits,
             'source' => $sources,
             'origin' => $origins,

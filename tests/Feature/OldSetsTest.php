@@ -267,6 +267,37 @@ class OldSetsTest extends TestCase
             ->assertInertia(fn (Assert $p) => $p->where('pages.data.0.id', $ids[20])->has('pages.data', 5)->where('pages.next_page_url', null));
     }
 
+    public function test_ready_shows_only_the_pages_training_and_testing_use(): void
+    {
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $page = fn (string $stem, string $source, ?string $origin, string $split, string $status, bool $checked) => LabelPage::create([
+            'source' => $source, 'origin' => $origin, 'stem' => $stem, 'image_path' => 'x.jpg', 'width' => 10, 'height' => 10,
+            'split' => $split, 'status' => $status, 'cells' => '[]', 'labeled_at' => $checked ? now() : null,
+        ])->id;
+        $ready = [
+            $page('a', 'app_2025', 'old_train', 'train', 'done', true),
+            $page('b', 'app_2025', 'old_val', 'val', 'done', true),
+            $page('c', 'angelina', 'old_train', 'train', 'done', false),
+            $page('d', 'dsbi', 'dsbi_scans', 'test', 'done', false),
+            $page('e', 'phone', null, 'train', 'done', true),
+            $page('f', 'phone', null, 'test', 'done', true),
+        ];
+        $page('g', 'app_2025', 'old_train', 'train', 'done', false);
+        $page('h', 'app_2025', 'old_train', 'train', 'skipped', true);
+        $page('i', 'angelina', 'old_val', 'val', 'done', false);
+        $page('j', 'phone', null, 'train', 'todo', false);
+        $this->actingAs($admin, 'admin');
+
+        $list = ['ready' => 1, 'sort' => 'id', 'direction' => 'asc'];
+        $this->get(route('admin.dataset', $list))->assertInertia(fn (Assert $p) => $p
+            ->where('pages.data', fn ($rows) => collect($rows)->pluck('id')->all() === $ready)
+            ->where('readyCount', 6)->where('filters.ready', true));
+        $this->get(route('admin.dataset', [...$list, 'split' => ['test']]))->assertInertia(fn (Assert $p) => $p->has('pages.data', 2));
+        $this->get(route('admin.labeling', [...$list, 'review' => 1]))->assertInertia(fn (Assert $p) => $p
+            ->where('review.ids', $ready)->where('review.query', fn ($q) => str_contains($q, 'ready=1')));
+        $this->get(route('admin.dataset'))->assertInertia(fn (Assert $p) => $p->where('filters.ready', null)->where('pages.total', 9));
+    }
+
     public function test_a_bad_manifest_line_is_reported_and_not_imported(): void
     {
         $dir = $this->folder();

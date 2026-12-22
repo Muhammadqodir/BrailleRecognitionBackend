@@ -14,6 +14,7 @@ import { PageGrid } from '@/components/dataset/page-grid';
 import { PagePreviewDialog } from '@/components/dataset/page-preview-dialog';
 import { TrainingSummary, type SetFilter, type TrainingGroup } from '@/components/dataset/training-summary';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useRefreshOnReturn } from '@/hooks/use-refresh-on-return';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
@@ -23,6 +24,8 @@ import type { Paginated, SharedProps } from '@/types';
 
 interface DatasetFilters {
     search: number | null;
+    /** Only the pages a training run uses, to train or to test. */
+    ready: true | null;
     split: string[];
     source: string[];
     origin: string[];
@@ -41,6 +44,7 @@ interface DatasetProps {
     splitCounts: Record<string, number>;
     sourceCounts: Record<string, number>;
     checkedCounts: Record<string, number>;
+    readyCount: number;
     training: TrainingGroup[];
     statusCounts: Record<string, number>;
     tagCounts: Record<string, number>;
@@ -48,10 +52,10 @@ interface DatasetProps {
     filters: DatasetFilters;
 }
 
-export default function Dataset({ pages, splitCounts, sourceCounts, checkedCounts, training, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
+export default function Dataset({ pages, splitCounts, sourceCounts, checkedCounts, readyCount, training, statusCounts, tagCounts, tagNames, filters }: DatasetProps) {
     const { routes } = usePage<SharedProps>().props;
     // The editor opens in its own tab; coming back shows the page's new status.
-    const refreshOnReturn = useRefreshOnReturn(['pages', 'splitCounts', 'sourceCounts', 'statusCounts', 'checkedCounts', 'tagCounts', 'training']);
+    const refreshOnReturn = useRefreshOnReturn(['pages', 'splitCounts', 'sourceCounts', 'statusCounts', 'checkedCounts', 'readyCount', 'tagCounts', 'training']);
     const openEditor = (id: number) => {
         refreshOnReturn();
         window.open(`${routes.labeling}?page=${id}`, '_blank', 'noopener');
@@ -60,6 +64,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
     const openReview = () => {
         const query = new URLSearchParams({ review: '1', sort: filters.sort, direction: filters.direction });
         if (filters.search !== null) query.set('search', String(filters.search));
+        if (filters.ready) query.set('ready', '1');
         for (const key of ['split', 'source', 'origin', 'status', 'checked', 'tag'] as const) {
             for (const v of filters[key]) query.append(`${key}[]`, v);
         }
@@ -135,7 +140,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
         const tag = !filters.tag.length || filters.tag.some((t) => (t === 'none' ? r.tags.length === 0 : r.tags.includes(t)));
         // A skip counts as checked.
         const checked = !filters.checked.length || filters.checked.includes(r.labeled_at || r.status === 'skipped' ? 'yes' : 'no');
-        return !(status && tag && checked);
+        return !(status && tag && checked && (!filters.ready || r.status === 'done'));
     }).length;
     const pagination = useMemo(() => {
         if (!pages.next_page_url || gone === 0) return pages;
@@ -162,6 +167,7 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
     const table = useDataTable(columns, rows, (row) => String(row.id));
     const selected = table.getSelectedRowModel().rows.map((r) => r.original.id);
     const isFiltered =
+        filters.ready !== null ||
         filters.search !== null ||
         filters.split.length > 0 ||
         filters.source.length > 0 ||
@@ -242,6 +248,14 @@ export default function Dataset({ pages, splitCounts, sourceCounts, checkedCount
                         row: (r) => [r.id, r.translation_id, r.source, r.origin, r.stem, r.split, r.status, r.skip_reason, r.tags.join(' '), r.cells, r.model_cells, r.seconds, r.labeled_at],
                     }}
                 >
+                    <label
+                        className="flex h-8 cursor-pointer items-center gap-2 rounded-full border border-input px-3 text-sm font-medium transition-colors hover:bg-muted has-data-[state=checked]:bg-muted"
+                        title="Used for training and testing: hand-labeled phone scans, 2025 app scans checked by hand, AngelinaDataset and DSBI"
+                    >
+                        <Checkbox checked={filters.ready === true} onCheckedChange={(on) => navigate({ ready: on === true ? 1 : undefined, page: undefined })} />
+                        Ready
+                        <span className="text-xs text-muted-foreground tabular-nums">{readyCount.toLocaleString()}</span>
+                    </label>
                     <DataTableFacetedFilter
                         title="Source"
                         selected={filters.source}
