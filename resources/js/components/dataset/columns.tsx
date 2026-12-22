@@ -35,7 +35,7 @@ export interface DatasetRow {
 export type DatasetSource = 'phone' | 'app_2025' | 'angelina' | 'dsbi';
 
 export const SOURCE_LABELS: Record<DatasetSource, string> = {
-    phone: 'Hand-labeled',
+    phone: 'Phone scans',
     app_2025: '2025 app scans',
     angelina: 'AngelinaDataset',
     dsbi: 'DSBI',
@@ -43,7 +43,7 @@ export const SOURCE_LABELS: Record<DatasetSource, string> = {
 
 /** What each source is, for tooltips. */
 export const SOURCE_HINTS: Record<DatasetSource, string> = {
-    phone: 'Our app’s scans, labeled by hand on the labeling page',
+    phone: 'Scans the app read on the phone (since 4.0), labeled by hand on the labeling page',
     app_2025: 'App scans from 2025, labeled by the OCR server at the time',
     angelina: 'AngelinaDataset: book pages and user photos, labeled by people',
     dsbi: 'DSBI: flatbed scans of braille books, labeled by people',
