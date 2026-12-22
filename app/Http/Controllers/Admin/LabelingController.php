@@ -222,8 +222,9 @@ class LabelingController extends Controller
         $data = $request->validate(['labeled_at' => ['nullable', 'date']]);
         abort_unless($labelPage->status === 'skipped', 409, 'This page is not skipped.');
 
-        $labeled = $labelPage->cells !== null;
-        $checked = $labeled && isset($data['labeled_at']) ? Carbon::parse($data['labeled_at'])->setTimezone(config('app.timezone')) : null;
+        $checked = $labelPage->cells !== null && isset($data['labeled_at']) ? Carbon::parse($data['labeled_at'])->setTimezone(config('app.timezone')) : null;
+        // The 2025 app scans came with cells no one had checked: they are labeled only once someone saves them.
+        $labeled = $checked !== null || ($labelPage->cells !== null && $labelPage->source !== 'app_2025');
         $labelPage->update([
             'status' => $labeled ? 'done' : 'todo',
             'skip_reason' => null,

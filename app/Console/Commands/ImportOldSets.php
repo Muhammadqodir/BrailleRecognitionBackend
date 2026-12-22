@@ -82,7 +82,7 @@ class ImportOldSets extends Command
                 'height' => (int) $row['height'],
             ];
             if (! $edited) {
-                $values += ['cells' => json_encode($cells), 'status' => 'done', 'rotation' => 0, 'crop' => null, 'priority' => 0];
+                $values += ['cells' => json_encode($cells), 'status' => $row['source'] === 'app_2025' ? 'todo' : 'done', 'rotation' => 0, 'crop' => null, 'priority' => 0];
             }
             if ($page) {
                 $page->update($values);

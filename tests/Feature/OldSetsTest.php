@@ -59,7 +59,9 @@ class OldSetsTest extends TestCase
         $train = LabelPage::where('stem', 'temp01_02_2025_10_00_00')->firstOrFail();
         $bench = LabelPage::where('source', 'angelina')->firstOrFail();
         $this->assertNull($train->translation_id);
-        $this->assertSame('done', $train->status);
+        // The app scan's cells were never checked: it is to label until someone saves it.
+        $this->assertSame('todo', $train->status);
+        $this->assertSame('done', $bench->status);
         $this->assertCount(2, $train->cellList());
         $this->assertFileExists(storage_path('app/'.$bench->image_path));
         $this->assertStringNotContainsString(' ', $bench->image_path);
@@ -74,7 +76,7 @@ class OldSetsTest extends TestCase
                 ->where('pages.data.0.translation_id', null)
                 ->where('pages.data.0.cells', 1)
                 ->where('sourceCounts.app_2025', 1)
-                ->has('training', 2));
+                ->has('training', 1));
 
         // The editor opens them; the photo is served to admins only.
         $this->actingAs($admin, 'admin')->getJson(route('admin.labeling.show', $train))
@@ -234,7 +236,7 @@ class OldSetsTest extends TestCase
 
         $this->postJson(route('admin.labeling.unskip', $page))->assertStatus(409);
         $this->postJson(route('admin.labeling.skip', $page), ['reason' => 'other'])->assertOk();
-        $this->postJson(route('admin.labeling.unskip', $page), ['labeled_at' => null])->assertOk()->assertJsonPath('data.status', 'done');
+        $this->postJson(route('admin.labeling.unskip', $page), ['labeled_at' => null])->assertOk()->assertJsonPath('data.status', 'todo');
         $page->refresh();
         $this->assertNull($page->labeled_at);
         $this->assertNull($page->admin_id);
@@ -242,7 +244,7 @@ class OldSetsTest extends TestCase
 
         // Checked before the skip: it keeps that time.
         $this->postJson(route('admin.labeling.skip', $page), ['reason' => 'other'])->assertOk();
-        $this->postJson(route('admin.labeling.unskip', $page), ['labeled_at' => '2026-12-21T10:00:00.000000Z'])->assertOk();
+        $this->postJson(route('admin.labeling.unskip', $page), ['labeled_at' => '2026-12-21T10:00:00.000000Z'])->assertOk()->assertJsonPath('data.status', 'done');
         $this->assertSame('2026-12-21T10:00:00+00:00', $page->refresh()->labeled_at->utc()->toIso8601String());
         $this->assertSame($admin->id, $page->admin_id);
     }
