@@ -16,16 +16,16 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Hand-labeling phone scans for the next detector and dot classifier: the
- * page starts from the phone's own cells (or, when DETECTOR is installed, from
- * a newer model run in the browser), suggests what the OCR host found that
- * the phone did not, and the admin corrects it.
+ * page starts from the phone's own cells, suggests what the OCR host found
+ * that the phone did not, and the admin corrects it. When DETECTOR is
+ * installed, the admin can have a newer model read the page in the browser.
  */
 class LabelingController extends Controller
 {
     /** Where the dot classifier the page runs in the browser lives (not in git: the repo is public). */
     public const CLASSIFIER = 'app/labeling/dot_classifier.onnx';
 
-    /** A newer cell detector than the phone's: when installed, unlabeled pages start from its cells. */
+    /** A newer cell detector than the phone's: when installed, the page offers to read a photo again with it. */
     public const DETECTOR = 'app/labeling/detector.onnx';
 
     /** The reading language an old set's page opens with. */

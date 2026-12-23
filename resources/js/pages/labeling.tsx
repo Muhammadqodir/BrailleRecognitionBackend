@@ -54,7 +54,7 @@ interface LabelingProps {
     tagNames: string[];
     langs: string[];
     classifierUrl: string | null;
-    /** The newer detector a page starts from instead of the phone's cells, when installed. */
+    /** The newer detector, when installed: reads the page again when asked to (M). */
     detectorUrl: string | null;
     readerInstalled: boolean;
     /** Opened with Review from the Dataset page: the pages its filters picked, in its order. */
@@ -289,7 +289,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     const [reading, setReading] = useState<{ text: string; braille: string } | null>(null);
     const [readingBusy, setReadingBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
-    /** Where the page's starting cells came from: the phone, or the newer model run here. */
+    /** Where the page's cells came from: as they were loaded, or the newer model run here. */
     const [source, setSource] = useState<{ kind: 'phone' | 'running' | 'model' | 'failed'; cells?: number; seconds?: number; conf?: number }>({ kind: 'phone' });
     /** The detector's score threshold for M: lower finds more cells on faint pages. Each page starts at the app's. */
     const [threshold, setThreshold] = useState(DET_CONF);
@@ -306,6 +306,9 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     const active = useRef({ seconds: 0, last: Date.now() });
     const cellsRef = useRef(cells);
     cellsRef.current = cells;
+    /** The page open now: a model run started on another page must not land on it. */
+    const pageIdRef = useRef(pageId);
+    pageIdRef.current = pageId;
 
     const pageUrl = (id: number) => `${routes.labeling}/${id}`;
 
@@ -372,29 +375,8 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                 ranConf.current = DET_CONF;
                 setThreshold(DET_CONF);
 
-                // An unlabeled page starts from the newer model's cells, unless work on it was already restored.
-                const fresh = !data.cells && !restore && data.photo_url;
-                setSource({ kind: fresh && detectorUrl && classifierUrl ? 'running' : 'phone' });
-                if (fresh && detectorUrl && classifierUrl) {
-                    const t0 = performance.now();
-                    grayPhoto(data.photo_url!, data.width, data.height)
-                        .then((g) => detectCells(detectorUrl, classifierUrl, data.photo_url!, g))
-                        .then((rows) => {
-                            if (cancelled) return;
-                            // Edits made while it ran win: the newer cells are only taken on an untouched page.
-                            if (undo.current.length || cellsRef.current !== start) {
-                                setSource({ kind: 'phone' });
-                                return;
-                            }
-                            const fromModel = startCells(rows, data.suggestions, 1);
-                            initialCells.current = fromModel;
-                            setSource({ kind: 'model', cells: fromModel.length, seconds: (performance.now() - t0) / 1000 });
-                            nextId.current = fromModel.length + 1;
-                            setCells(fromModel);
-                            setSelectedId(null);
-                        })
-                        .catch(() => !cancelled && setSource({ kind: 'failed' }));
-                }
+                // The model never runs by itself: only the button (M) or a new threshold starts it.
+                setSource({ kind: 'phone' });
             })
             .catch((e: Error) => !cancelled && (e instanceof SignedOut ? (setError(null), setNotice(signedOut)) : setError(e.message)))
             .finally(() => !cancelled && setLoading(false));
@@ -610,7 +592,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
     /**
      * Runs the model on the page as it is turned now and starts over from its
      * cells: for photos that came in sideways, which it reads badly until turned.
-     * Undoable; a turn made while it runs wins.
+     * Undoable; a turn made or another page opened while it runs wins.
      */
     const rereadPage = useCallback(async (conf?: number) => {
         const url = turnedUrl();
@@ -623,6 +605,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
         setSource({ kind: 'running' });
         try {
             const rows = await detectCells(detectorUrl, classifierUrl, await url, await photo, c);
+            if (pageIdRef.current !== page.id) return;
             if (rotationRef.current !== r) {
                 setSource({ kind: 'phone' });
                 return;
@@ -639,6 +622,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
             setRejected(new Set());
             setSource({ kind: 'model', cells: fresh.length, seconds: (performance.now() - t0) / 1000, conf: c });
         } catch (e) {
+            if (pageIdRef.current !== page.id) return;
             setSource({ kind: 'failed' });
             setNotice(`The model could not read the page: ${(e as Error).message}`);
         }
@@ -1206,7 +1190,7 @@ export default function Labeling({ startId, returnUrl, stats: initialStats, skip
                                 ? 'New model reading…'
                                 : source.kind === 'model'
                                   ? `New model · ${source.cells} cells · ${source.seconds?.toFixed(1)} s${source.conf !== undefined && source.conf !== DET_CONF ? ` · ≥ ${source.conf}` : ''}`
-                                  : 'New model failed: phone cells'}
+                                  : 'New model failed: cells kept'}
                         </Badge>
                     )}
                     <span className="max-w-80 truncate" title={page.stem ?? undefined}>
