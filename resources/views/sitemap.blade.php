@@ -10,6 +10,7 @@
 @foreach ($locales as $l)
   <url>
     <loc>{{ Site::url($page, $l) }}</loc>
+    <lastmod>{{ config('site.modified')[$page] }}</lastmod>
 @foreach ($locales as $alt)
     <xhtml:link rel="alternate" hreflang="{{ $alt }}" href="{{ Site::url($page, $alt) }}"/>
 @endforeach

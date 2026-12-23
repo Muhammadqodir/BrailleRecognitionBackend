@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Support\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PublicSiteTest extends TestCase
@@ -49,5 +50,27 @@ class PublicSiteTest extends TestCase
             $this->assertStringContainsString('<loc>'.Site::url('translator', $locale).'</loc>', $xml);
             $this->assertStringContainsString('<loc>'.Site::url('contact', $locale).'</loc>', $xml);
         }
+        $this->assertSame(3 * count(Site::locales()), substr_count($xml, '<lastmod>'));
+    }
+
+    public function test_indexnow_sends_every_language_page(): void
+    {
+        Http::fake(['api.indexnow.org/*' => Http::response('', 202)]);
+        $key = config('site.indexnow_key');
+        $this->assertStringEqualsFile(public_path($key.'.txt'), $key);
+
+        $this->artisan('site:indexnow')->assertSuccessful();
+
+        Http::assertSent(fn ($r) => $r['host'] === config('site.host')
+            && $r['key'] === $key
+            && count($r['urlList']) === 2 * count(Site::locales())
+            && in_array(Site::url('translator', 'ru'), $r['urlList'], true));
+    }
+
+    public function test_indexnow_reports_a_refusal(): void
+    {
+        Http::fake(['api.indexnow.org/*' => Http::response('', 403)]);
+
+        $this->artisan('site:indexnow')->assertFailed();
     }
 }

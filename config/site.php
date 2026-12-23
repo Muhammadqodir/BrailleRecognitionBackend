@@ -18,6 +18,17 @@ return [
         'threads' => ['name' => 'Threads', 'url' => 'https://www.threads.com/@brailletranslator'],
     ],
 
+    // Proves to Bing, Yandex and the other IndexNow engines that we own the site.
+    // Public by design; public/<key>.txt holds the same key.
+    'indexnow_key' => '5a573d18f430e52fde43dc6fcff86807',
+
+    // When each page's content last changed, for the sitemap. Bump on real changes only.
+    'modified' => [
+        'home' => '2026-12-03',
+        'translator' => '2026-12-03',
+        'contact' => '2026-12-03',
+    ],
+
     // Public pages asked for on these hosts are sent to 'host' with a 301.
     'legacy_hosts' => ['braillerecognition.alfocus.uz', 'www.braillescanner.com'],
 
