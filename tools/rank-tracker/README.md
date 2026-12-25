@@ -23,8 +23,10 @@ cron: 0 11 * * *  (UTC)  python3 /usr/local/bin/braille-ranks.py >> /var/log/ran
 The backend needs `RANK_TRACKER_TOKEN` in `.env` with the same value as
 `RANK_TOKEN`. Empty token = the endpoint answers 401 to everyone.
 
-Add or drop keywords in `US_KEYWORDS` / `OTHER`, copy the file to the server,
-done. A re-post of the same day replaces that day.
+Keywords are added and removed on the dashboard card. Each run first asks
+`GET <RANK_POST_URL>/keywords` for the list; `US_KEYWORDS` / `OTHER` in the
+script are only the fallback when that fails. A re-post of the same day
+replaces that day.
 
 `baseline-2026-12-08.json` is the hand check from 8 Dec 2026 (App Store via
 the iTunes Search API), posted once so the card has a starting point.

@@ -128,6 +128,8 @@ Route::post('/webhooks/revenuecat', [RevenueCatWebhookController::class, 'handle
 */
 Route::post('/internal/store-ranks', [StoreRankController::class, 'store'])
     ->middleware('throttle:auth');
+Route::get('/internal/store-ranks/keywords', [StoreRankController::class, 'keywords'])
+    ->middleware('throttle:auth');
 
 /*
 |--------------------------------------------------------------------------

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\DatasetController;
 use App\Http\Controllers\Admin\LabelingController;
 use App\Http\Controllers\Admin\MessageController;
 use App\Http\Controllers\Admin\Settings\PasswordController;
+use App\Http\Controllers\Admin\StoreRankKeywordController;
 use App\Http\Controllers\Admin\StoryController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\TranslationController;
@@ -86,6 +87,8 @@ Route::prefix(config('braille.admin_path'))
             Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
             Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+            Route::post('store-ranks/keywords', [StoreRankKeywordController::class, 'store'])->name('store-ranks.keywords');
+            Route::delete('store-ranks/keywords/{keyword}', [StoreRankKeywordController::class, 'destroy'])->name('store-ranks.keywords.destroy');
             Route::get('users', [UserController::class, 'index'])->name('users');
             Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
             Route::get('translations', [TranslationController::class, 'index'])->name('translations');

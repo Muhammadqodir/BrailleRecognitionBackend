@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\StoreRankKeyword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -14,10 +15,21 @@ use Illuminate\Support\Facades\DB;
  */
 class StoreRankController extends Controller
 {
+    /** What to check today: the list edited on the dashboard card. */
+    public function keywords(Request $request): JsonResponse
+    {
+        if (!$this->authorized($request)) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        return response()->json([
+            'keywords' => StoreRankKeyword::query()->orderBy('id')->get(['country', 'keyword']),
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
-        $expected = (string) config('services.rank_tracker.token');
-        if ($expected === '' || !hash_equals('Bearer '.$expected, (string) $request->header('Authorization'))) {
+        if (!$this->authorized($request)) {
             return response()->json(['message' => 'Unauthorized'], 401);
         }
 
@@ -64,5 +76,12 @@ class StoreRankController extends Controller
         );
 
         return response()->json(['saved' => count($rows)]);
+    }
+
+    private function authorized(Request $request): bool
+    {
+        $expected = (string) config('services.rank_tracker.token');
+
+        return $expected !== '' && hash_equals('Bearer '.$expected, (string) $request->header('Authorization'));
     }
 }

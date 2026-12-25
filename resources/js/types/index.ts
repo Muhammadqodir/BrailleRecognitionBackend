@@ -8,6 +8,7 @@ export interface AppRoutes {
     login: string;
     logout: string;
     dashboard: string;
+    storeRankKeywords: string;
     users: string;
     translations: string;
     subscriptions: string;

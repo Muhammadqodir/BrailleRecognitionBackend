@@ -35,6 +35,7 @@ class HandleInertiaRequests extends Middleware
                 'login' => route('admin.login'),
                 'logout' => route('admin.logout'),
                 'dashboard' => route('admin.dashboard'),
+                'storeRankKeywords' => route('admin.store-ranks.keywords'),
                 'users' => route('admin.users'),
                 'translations' => route('admin.translations'),
                 'subscriptions' => route('admin.subscriptions'),

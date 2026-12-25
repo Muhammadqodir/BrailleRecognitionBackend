@@ -29,6 +29,7 @@ import urllib.request
 APPLE_ID = "1669110413"
 PLAY_ID = "uz.mq.braillerecognition"
 
+# Used only when the dashboard's list cannot be fetched (see fetch_jobs).
 US_KEYWORDS = [
     "braille",
     "braille translator",
@@ -149,6 +150,23 @@ def load_env(path="/etc/rank-tracker.env"):
                 os.environ.setdefault(k.strip(), v.strip())
 
 
+def fetch_jobs():
+    """(country, keyword) pairs from the dashboard card, or None if there is no
+    backend configured or it does not answer."""
+    url, token = os.environ.get("RANK_POST_URL"), os.environ.get("RANK_TOKEN")
+    if not url or not token:
+        return None
+    try:
+        req = urllib.request.Request(url.rstrip("/") + "/keywords", headers={
+            "Accept": "application/json", "Authorization": f"Bearer {token}",
+            "User-Agent": "rank-tracker/1"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return [(k["country"], k["keyword"]) for k in json.load(r)["keywords"]]
+    except Exception as e:  # noqa: BLE001
+        print("keyword list not fetched, using the built-in one:", e, flush=True)
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-post", action="store_true")
@@ -157,11 +175,16 @@ def main():
     a = ap.parse_args()
     load_env()
 
-    jobs = [("us", k) for k in US_KEYWORDS]
-    for c, ks in OTHER.items():
-        jobs += [(c, k) for k in ks]
+    jobs = fetch_jobs()
+    if jobs is None:
+        jobs = [("us", k) for k in US_KEYWORDS]
+        for c, ks in OTHER.items():
+            jobs += [(c, k) for k in ks]
     if a.only:
         jobs = [j for j in jobs if j[0] == a.only]
+    if not jobs:
+        print("no keywords to check")
+        return 0
 
     day = dt.datetime.now(dt.timezone.utc).date().isoformat()
     rows = []
