@@ -1,5 +1,5 @@
 import { useForm, usePage, router } from "@inertiajs/react";
-import { Apple, ChartLine, Play, Plus, X } from "lucide-react";
+import { Apple, ArrowDown, ChartLine, Play, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
@@ -143,6 +143,15 @@ function Cell({ data }: { data: StoreRank | null }) {
             </span>
         </div>
     );
+}
+
+/** Best position first; not found, then not checked yet, at the end. Ties go to the other store. */
+function byRank(store: Store) {
+    const other: Store = store === "app_store" ? "google_play" : "app_store";
+    const place = (row: KeywordRow, key: Store) => (row[key] ? (row[key].rank ?? 10_000) : 20_000);
+
+    return (a: KeywordRow, b: KeywordRow) =>
+        place(a, store) - place(b, store) || place(a, other) - place(b, other) || a.keyword.localeCompare(b.keyword);
 }
 
 const averageConfig = {
@@ -295,7 +304,8 @@ export function StoreRanks({ data }: { data: StoreRanksData }) {
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<KeywordRow | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const rows = data.keywords.filter((row) => row.country === country);
+    const [sortBy, setSortBy] = useState<Store>("app_store");
+    const rows = data.keywords.filter((row) => row.country === country).sort(byRank(sortBy));
     const firstDate = rows
         .flatMap((row) => [row.app_store?.firstDate, row.google_play?.firstDate])
         .filter(Boolean)
@@ -344,9 +354,17 @@ export function StoreRanks({ data }: { data: StoreRanksData }) {
                         <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)_1.75rem_1.75rem] gap-x-3 border-b pb-2 text-[11px] font-medium text-muted-foreground">
                             <span>Keyword</span>
                             {STORES.map((store) => (
-                                <span key={store.key} className="flex items-center gap-1.5">
+                                <button
+                                    key={store.key}
+                                    type="button"
+                                    aria-pressed={sortBy === store.key}
+                                    title={`Sort by ${store.name} position`}
+                                    onClick={() => setSortBy(store.key)}
+                                    className={cn("flex items-center gap-1.5 hover:text-foreground", sortBy === store.key && "text-foreground")}
+                                >
                                     <store.icon className="size-3.5" /> {store.name}
-                                </span>
+                                    {sortBy === store.key && <ArrowDown className="size-3" />}
+                                </button>
                             ))}
                             <span />
                             <span />
