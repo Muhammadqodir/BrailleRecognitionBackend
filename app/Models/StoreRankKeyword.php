@@ -16,5 +16,7 @@ class StoreRankKeyword extends Model
      */
     public const MAX = 150;
 
-    protected $fillable = ['country', 'keyword'];
+    protected $fillable = ['country', 'keyword', 'in_average'];
+
+    protected $casts = ['in_average' => 'boolean'];
 }

@@ -43,6 +43,7 @@ class StoreRanks
                 'id' => $entry->id,
                 'country' => $entry->country,
                 'keyword' => $entry->keyword,
+                'inAverage' => $entry->in_average,
                 'since' => $entry->created_at->toDateString(),
             ];
             foreach (self::STORES as $store) {
@@ -55,7 +56,7 @@ class StoreRanks
         return [
             'countries' => StoreRankKeyword::COUNTRIES,
             'keywords' => $keywords->all(),
-            'averages' => $keywords->groupBy('country')->map(fn (Collection $list) => self::averages($list))->all(),
+            'averages' => $keywords->where('inAverage', true)->groupBy('country')->map(fn (Collection $list) => self::averages($list))->all(),
             'lastCheck' => $lastCheck,
         ];
     }
@@ -89,7 +90,7 @@ class StoreRanks
 
     /**
      * The plain average position per day and store, over the keywords we were
-     * found for. A keyword we are missing from has no position to average, so
+     * found for, except those marked as only tracked. A keyword we are missing from has no position to average, so
      * `found` of `checked` goes with it. A keyword counts from the day it joined
      * the list, and a day that covers under half of the list (a half-failed
      * run) is left out: its average would be of a different set of searches.

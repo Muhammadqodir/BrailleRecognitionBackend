@@ -88,6 +88,7 @@ Route::prefix(config('braille.admin_path'))
 
             Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
             Route::post('store-ranks/keywords', [StoreRankKeywordController::class, 'store'])->name('store-ranks.keywords');
+            Route::patch('store-ranks/keywords/{keyword}', [StoreRankKeywordController::class, 'update'])->name('store-ranks.keywords.update');
             Route::delete('store-ranks/keywords/{keyword}', [StoreRankKeywordController::class, 'destroy'])->name('store-ranks.keywords.destroy');
             Route::get('users', [UserController::class, 'index'])->name('users');
             Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');

@@ -1,5 +1,5 @@
 import { useForm, usePage, router } from "@inertiajs/react";
-import { Apple, Play, Plus, X } from "lucide-react";
+import { Apple, ChartLine, Play, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
@@ -41,6 +41,8 @@ interface KeywordRow {
     id: number;
     country: string;
     keyword: string;
+    /** False = tracked, but left out of the average chart. */
+    inAverage: boolean;
     app_store: StoreRank | null;
     google_play: StoreRank | null;
 }
@@ -339,7 +341,7 @@ export function StoreRanks({ data }: { data: StoreRanksData }) {
                     </p>
                 ) : (
                     <div className="flex flex-col">
-                        <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)_1.75rem] gap-x-4 border-b pb-2 text-[11px] font-medium text-muted-foreground">
+                        <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)_1.75rem_1.75rem] gap-x-3 border-b pb-2 text-[11px] font-medium text-muted-foreground">
                             <span>Keyword</span>
                             {STORES.map((store) => (
                                 <span key={store.key} className="flex items-center gap-1.5">
@@ -347,15 +349,36 @@ export function StoreRanks({ data }: { data: StoreRanksData }) {
                                 </span>
                             ))}
                             <span />
+                            <span />
                         </div>
                         {rows.map((row) => (
                             <div
                                 key={row.id}
-                                className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)_1.75rem] items-center gap-x-4 border-b border-border/50 py-1.5 last:border-b-0"
+                                className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,1fr)_1.75rem_1.75rem] items-center gap-x-3 border-b border-border/50 py-1.5 last:border-b-0"
                             >
-                                <span className="truncate text-sm">{row.keyword}</span>
+                                <span className="flex min-w-0 flex-col">
+                                    <span className={cn("truncate text-sm", !row.inAverage && "text-muted-foreground")}>{row.keyword}</span>
+                                    {!row.inAverage && <span className="text-[11px] text-muted-foreground">not in average</span>}
+                                </span>
                                 <Cell data={row.app_store} />
                                 <Cell data={row.google_play} />
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className={cn("size-7", row.inAverage ? "text-viz-blue" : "text-muted-foreground/50")}
+                                    aria-label={`Count ${row.keyword} in the average`}
+                                    aria-pressed={row.inAverage}
+                                    title={row.inAverage ? "In the average chart. Click to only track it." : "Only tracked. Click to count it in the average chart."}
+                                    onClick={() =>
+                                        router.patch(
+                                            `${routes.storeRankKeywords}/${row.id}`,
+                                            { in_average: !row.inAverage },
+                                            { preserveScroll: true, preserveState: true },
+                                        )
+                                    }
+                                >
+                                    <ChartLine className="size-3.5" />
+                                </Button>
                                 <Button
                                     size="icon"
                                     variant="ghost"
@@ -369,7 +392,7 @@ export function StoreRanks({ data }: { data: StoreRanksData }) {
                             </div>
                         ))}
                         <p className="pt-3 text-[11px] text-muted-foreground">
-                            Hover a position to see the top 5. App Store: the store's own search page (first ~12 apps), deeper places from the iTunes Search API. — = not in the results read; those are left out of the average.
+                            Hover a position to see the top 5. App Store: the store's own search page (first ~12 apps), deeper places from the iTunes Search API. — = not in the results read; those are left out of the average. The chart button on a keyword sets whether it counts in the average.
                         </p>
                     </div>
                 )}

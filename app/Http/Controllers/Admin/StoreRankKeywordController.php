@@ -35,6 +35,14 @@ class StoreRankKeywordController extends Controller
         return back();
     }
 
+    /** Counts the keyword in the average chart, or only tracks it. */
+    public function update(Request $request, StoreRankKeyword $keyword): RedirectResponse
+    {
+        $keyword->update($request->validate(['in_average' => ['required', 'boolean']]));
+
+        return back();
+    }
+
     /** Past positions stay in store_ranks, so adding it again brings them back. */
     public function destroy(StoreRankKeyword $keyword): RedirectResponse
     {

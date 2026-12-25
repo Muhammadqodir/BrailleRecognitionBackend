@@ -95,6 +95,7 @@ class StoreRanksTest extends TestCase
         // On the list for five days; 'new' joined today, so its older check does not count.
         StoreRankKeyword::query()->update(['created_at' => now()->subDays(5)]);
         StoreRankKeyword::create(['country' => 'us', 'keyword' => 'new']);
+        StoreRankKeyword::create(['country' => 'us', 'keyword' => 'side', 'in_average' => false]);
         $today = now()->toDateString();
         $yesterday = now()->subDay()->toDateString();
         $twoDaysAgo = now()->subDays(2)->toDateString();
@@ -107,7 +108,8 @@ class StoreRanksTest extends TestCase
             $row($today, 'a', 2),
             $row($today, 'b', 5),
             $row($today, 'c', null),
-            // Not on the list, so not in the average.
+            // Tracked only, and not on the list: neither is in the average.
+            $row($today, 'side', 70),
             $row($today, 'removed', 90),
         ]);
 
@@ -119,6 +121,8 @@ class StoreRanksTest extends TestCase
                 ->where('storeRanks.averages.us.1.date', $today)
                 ->where('storeRanks.averages.us.1.app_store', ['average' => 3.5, 'found' => 2, 'checked' => 3])
                 ->where('storeRanks.averages.us.1.google_play', null)
+                ->where('storeRanks.keywords.4.inAverage', false)
+                ->where('storeRanks.keywords.4.app_store.rank', 70)
             );
     }
 
@@ -143,6 +147,14 @@ class StoreRanksTest extends TestCase
             ['country' => 'us', 'keyword' => 'braille photo'],
             ['country' => 'gb', 'keyword' => 'braille photo'],
         ]]);
+
+        $us = StoreRankKeyword::where('country', 'us')->first();
+        $this->assertTrue($us->in_average);
+        $this->patch($url.'/'.$us->id, ['in_average' => false])->assertSessionHasNoErrors();
+        $this->assertFalse($us->fresh()->in_average);
+        $this->patch($url.'/'.$us->id, [])->assertSessionHasErrors('in_average');
+        // Still on the checker's list.
+        $this->getJson('/api/internal/store-ranks/keywords', ['Authorization' => 'Bearer secret'])->assertJsonCount(2, 'keywords');
 
         DB::table('store_ranks')->insert(['date' => '2026-12-20', 'store' => 'app_store', 'country' => 'us', 'keyword' => 'braille photo', 'rank' => 4, 'source' => 'web']);
         $this->delete($url.'/'.StoreRankKeyword::where('country', 'us')->value('id'))->assertRedirect();
