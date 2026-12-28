@@ -43,6 +43,9 @@ class LabelPage extends Model
     /** The long side of the grid's pictures, in pixels: sharp enough to see dents between the dots. */
     private const THUMB_SIDE = 1280;
 
+    /** The same for the table, which shows 36 px squares. */
+    private const SMALL_SIDE = 160;
+
     /** Clockwise turns of the photo the labeler can choose. */
     public const ROTATIONS = [0, 90, 180, 270];
 
@@ -171,9 +174,9 @@ class LabelPage extends Model
     }
 
     /** The grid's picture of the page; its address changes when the page is turned or cropped. */
-    public function thumbUrl(): string
+    public function thumbUrl(bool $small = false): string
     {
-        return route('admin.labeling.thumb', [$this, 'v' => $this->thumbKey()]);
+        return route('admin.labeling.thumb', [$this, 'v' => $this->thumbKey(), ...($small ? ['small' => 1] : [])]);
     }
 
     private function thumbKey(): string
@@ -181,11 +184,11 @@ class LabelPage extends Model
         return substr(md5(json_encode([$this->rotation ?? 0, $this->crop])), 0, 8);
     }
 
-    /** Makes the grid's picture the first time it is asked for: turned and cropped as in labels:export, long side THUMB_SIDE. */
-    public function thumbFile(): ?string
+    /** Makes the grid's picture the first time it is asked for: turned and cropped as in labels:export, long side THUMB_SIDE (SMALL_SIDE when small). */
+    public function thumbFile(bool $small = false): ?string
     {
         $dir = storage_path('app/label-thumbs');
-        $thumb = "{$dir}/{$this->id}-{$this->thumbKey()}.jpg";
+        $thumb = "{$dir}/{$this->id}-{$this->thumbKey()}".($small ? '-s' : '').'.jpg';
         if (is_file($thumb)) {
             return $thumb;
         }
@@ -200,12 +203,12 @@ class LabelPage extends Model
         [$width, $height] = [imagesx($image), imagesy($image)];
         $crop = $this->crop;
         $side = $crop ? max($crop[2] - $crop[0], $crop[3] - $crop[1]) : max($width, $height);
-        $scale = min(1, self::THUMB_SIDE / max(1, $side));
+        $scale = min(1, ($small ? self::SMALL_SIDE : self::THUMB_SIDE) / max(1, $side));
         if ($scale < 1) {
             [$w, $h] = [max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))];
-            $small = imagecreatetruecolor($w, $h);
-            imagecopyresampled($small, $image, 0, 0, 0, 0, $w, $h, $width, $height);
-            $image = $small;
+            $scaled = imagecreatetruecolor($w, $h);
+            imagecopyresampled($scaled, $image, 0, 0, 0, 0, $w, $h, $width, $height);
+            $image = $scaled;
         }
         if ($this->rotation) {
             // GD turns counter-clockwise.

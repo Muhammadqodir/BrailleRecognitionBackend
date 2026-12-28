@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
 class Translation extends Model
@@ -37,6 +38,12 @@ class Translation extends Model
      */
     public const SCAN_DIR = 'scans';
 
+    /** Small copies of those photos for the admin lists, under the same names, made by thumbFile(). */
+    public const THUMB_DIR = 'scan-thumbs';
+
+    /** Their long side in pixels: the lists show 40 px squares, twice that on sharp screens. */
+    private const THUMB_SIDE = 160;
+
     protected static function booted(): void
     {
         static::deleted(fn (Translation $t) => $t->deleteStoredPhoto());
@@ -57,8 +64,78 @@ class Translation extends Model
     public function deleteStoredPhoto(): void
     {
         if ($path = $this->storedPhotoPath()) {
-            Storage::disk('public')->delete($path);
+            self::deletePhoto($path);
         }
+    }
+
+    /** Deletes a photo kept here and its small copy. */
+    public static function deletePhoto(string $path): void
+    {
+        Storage::disk('public')->delete([$path, self::thumbPath($path)]);
+    }
+
+    private static function thumbPath(string $photo): string
+    {
+        return self::THUMB_DIR.'/'.basename($photo);
+    }
+
+    public function hasThumb(): bool
+    {
+        $path = $this->storedPhotoPath();
+
+        return $path !== null && Storage::disk('public')->exists(self::thumbPath($path));
+    }
+
+    /**
+     * The small picture for a list. A plain file once made, which the web
+     * server sends without starting PHP; until then the address that makes
+     * it. Pictures kept on the OCR host have no small copy.
+     */
+    public function thumbUrl(): ?string
+    {
+        $path = $this->storedPhotoPath();
+        if ($path === null) {
+            return $this->markedImageUrl();
+        }
+
+        return $this->hasThumb()
+            ? Storage::disk('public')->url(self::thumbPath($path))
+            : route('admin.translations.thumb', $this);
+    }
+
+    /** The small picture's file, made if it is not there yet; null when the photo is gone or unreadable. */
+    public function thumbFile(): ?string
+    {
+        $path = $this->storedPhotoPath();
+        if ($path === null) {
+            return null;
+        }
+        $disk = Storage::disk('public');
+        $thumb = $disk->path(self::thumbPath($path));
+        if (is_file($thumb)) {
+            return $thumb;
+        }
+        if (! $disk->exists($path)) {
+            return null;
+        }
+        ini_set('memory_limit', '512M');
+        if (! $image = @imagecreatefromstring((string) $disk->get($path))) {
+            return null;
+        }
+
+        [$width, $height] = [imagesx($image), imagesy($image)];
+        $scale = min(1, self::THUMB_SIDE / max($width, $height));
+        [$w, $h] = [max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))];
+        $small = imagecreatetruecolor($w, $h);
+        imagecopyresampled($small, $image, 0, 0, 0, 0, $w, $h, $width, $height);
+
+        File::ensureDirectoryExists(dirname($thumb));
+        // Written aside, then moved: two requests for the same scan never read half a file.
+        $part = "{$thumb}.".uniqid().'.part';
+        imagejpeg($small, $part, 78);
+        rename($part, $thumb);
+
+        return $thumb;
     }
 
     /**

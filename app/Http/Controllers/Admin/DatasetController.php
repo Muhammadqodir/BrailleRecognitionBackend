@@ -55,6 +55,7 @@ class DatasetController extends Controller
             'stem' => $page->stem,
             'image_url' => $page->photoUrl(),
             'thumb_url' => $page->thumbUrl(),
+            'small_url' => $page->thumbUrl(small: true),
             'split' => $page->split,
             'status' => $page->status,
             'skip_reason' => $page->skip_reason,

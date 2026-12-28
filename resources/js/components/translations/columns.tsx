@@ -20,6 +20,8 @@ export interface TranslationRow {
     id: number;
     text: string;
     image_url: string | null;
+    /** A small copy for the list; the picture itself for scans the OCR host read. */
+    thumb_url: string | null;
     lang: string;
     engine: 'device' | 'server';
     rating: number | null;
@@ -70,7 +72,7 @@ export function getTranslationColumns({ sort, direction, onSort, onUserClick, tu
             size: 344,
             cell: ({ row }) => (
                 <div className="flex min-w-0 items-center gap-3">
-                    <ScanThumb url={row.original.image_url} className="size-9" />
+                    <ScanThumb url={row.original.thumb_url} className="size-9" />
                     <div className="min-w-0">
                         <div className="truncate font-medium text-foreground">
                             {row.original.text || <span className="font-normal text-muted-foreground italic">No text found</span>}

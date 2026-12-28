@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\LabelPage;
 use App\Models\Translation;
 use App\Models\User;
@@ -197,5 +198,61 @@ class TranslationPhotoTest extends TestCase
 
         config(['braille.ocr_engine' => 'server']);
         $this->getJson('/api/config')->assertJson(['ocr_engine' => 'server']);
+    }
+
+    public function test_admin_lists_show_a_small_copy_that_goes_with_the_photo(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $admin = Admin::create(['name' => 'A', 'email' => 'a@example.com', 'password' => 'secret-pass']);
+        $this->actingAs($user, 'sanctum')->post('/api/translations', [
+            'lang' => 'EN2', 'result' => 'x', 'result_json' => '{"engine":"device","cells":[]}',
+            'image' => UploadedFile::fake()->image('scan.jpg', 800, 600),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $t = Translation::firstOrFail();
+        $thumb = 'scan-thumbs/'.basename($t->input_file);
+
+        // Made on the first request, for admins only.
+        $url = route('admin.translations.thumb', $t);
+        $this->assertSame($url, $t->thumbUrl());
+        $this->get($url)->assertRedirect(route('admin.login'));
+        Storage::disk('public')->assertMissing($thumb);
+        $this->actingAs($admin, 'admin')->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame([160, 120], array_slice(getimagesize(Storage::disk('public')->path($thumb)), 0, 2));
+
+        // From then on it is a plain file.
+        $this->assertSame(Storage::disk('public')->url($thumb), $t->thumbUrl());
+        $this->artisan('scans:thumbs')->expectsOutput('Made 0, could not make 0.')->assertSuccessful();
+
+        $user->delete();
+        Storage::disk('public')->assertMissing([$t->input_file, $thumb]);
+    }
+
+    public function test_replacing_the_photo_removes_the_old_small_copy(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $old = UploadedFile::fake()->image('a.jpg', 800, 600)->storeAs('scans', 'old.jpg', 'public');
+        $t = $user->translations()->create(['lang' => 'EN', 'input_file' => $old, 'result_json' => '{"engine":"device"}']);
+        $this->assertNotNull($t->thumbFile());
+
+        $this->actingAs($user, 'sanctum')->post("/api/translations/{$t->id}", [
+            '_method' => 'PATCH', 'image' => UploadedFile::fake()->image('b.jpg', 600, 800),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        Storage::disk('public')->assertMissing(['scans/old.jpg', 'scan-thumbs/old.jpg']);
+        $this->assertFalse($t->refresh()->hasThumb());
+    }
+
+    public function test_an_unreadable_photo_falls_back_to_the_photo_itself(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('scans/bad.jpg', 'not a picture');
+        $t = User::factory()->create()->translations()->create([
+            'lang' => 'EN', 'input_file' => 'scans/bad.jpg', 'result_marked' => 'https://example.com/bad.jpg',
+        ]);
+        $admin = Admin::create(['name' => 'A', 'email' => 'a@example.com', 'password' => 'secret-pass']);
+
+        $this->actingAs($admin, 'admin')->get(route('admin.translations.thumb', $t))->assertRedirect('https://example.com/bad.jpg');
     }
 }

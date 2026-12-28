@@ -15,6 +15,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class TranslationController extends Controller
 {
@@ -83,6 +84,7 @@ class TranslationController extends Controller
             'id' => $translation->id,
             'text' => mb_strimwidth(trim((string) $translation->result), 0, 160, '…'),
             'image_url' => $translation->markedImageUrl(),
+            'thumb_url' => $translation->thumbUrl(),
             'lang' => $translation->lang,
             'engine' => $translation->engine,
             'rating' => $translation->rating,
@@ -126,6 +128,17 @@ class TranslationController extends Controller
                 'per_page' => $perPage,
             ],
         ]);
+    }
+
+    /** Makes the scan's small picture the first time a list shows it, or sends the photo itself if it cannot. */
+    public function thumb(Translation $translation): BinaryFileResponse|RedirectResponse
+    {
+        if ($file = $translation->thumbFile()) {
+            return response()->file($file, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=604800']);
+        }
+        abort_unless($url = $translation->markedImageUrl(), 404);
+
+        return redirect()->away($url);
     }
 
     public function show(Translation $translation): JsonResponse

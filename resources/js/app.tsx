@@ -5,13 +5,14 @@ import type { ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initializeAppearance } from './hooks/use-appearance';
 
-const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx', { eager: true });
+// Each page is its own file, loaded when it is opened.
+const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
 const appName = 'Braille Recognition Admin';
 
 createInertiaApp({
     title: (title) => (title ? `${title} — ${appName}` : appName),
-    resolve: (name) => pages[`./pages/${name}.tsx`],
+    resolve: (name) => pages[`./pages/${name}.tsx`]().then((page) => page.default),
     setup({ el, App, props }) {
         if (!el) {
             return;

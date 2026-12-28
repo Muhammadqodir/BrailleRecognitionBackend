@@ -19,6 +19,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,29 +37,48 @@ class DashboardController extends Controller
 {
     private const PLATFORMS = ['ios', 'android'];
 
+    /** How long a period's numbers are kept, in seconds. */
+    private const CACHE_SECONDS = 300;
+
+    /** @var list<array{from: string, to: string, rows: list<\stdClass>}> what firstOpenRows() has read */
+    private array $openRows = [];
+
     public function index(Request $request): Response
     {
         $period = Period::fromRequest($request);
-        $previous = $period->previous();
-        $purchases = Purchases::between($previous->from, $period->to);
+        [$from, $to] = array_map(strval(...), $period->range());
 
         return Inertia::render('dashboard', [
             'period' => $period->toArray(),
+            ...Cache::remember("admin:dashboard:{$from}:{$to}", self::CACHE_SECONDS, fn () => $this->numbers($period)),
+            // Not kept: the keywords are edited on the card, and the last two are lists of what just happened.
+            'storeRanks' => StoreRanks::between($period),
+            'subscriptionEvents' => $this->recentSubscriptionEvents(),
+            'recentUsers' => $this->recentUsers(),
+        ]);
+    }
+
+    /** @return array<string, mixed> the period's counts and charts */
+    private function numbers(Period $period): array
+    {
+        $previous = $period->previous();
+        $purchases = Purchases::between($previous->from, $period->to);
+        // Read both periods' first opens at once: most cards count them.
+        $this->loadFirstOpens(...$this->span($previous->range()[0], $period->range()[1]));
+
+        return [
             'kpis' => $this->kpis($period, $previous, $purchases),
             'growth' => $this->growth($period, $purchases),
             'translationVolume' => $this->translationVolume($period),
             'countries' => $this->countries($period, $previous, $purchases),
             'newUsersBy' => $this->newUsersBy($period, $previous),
             'funnel' => $this->funnel($period, $purchases),
-            'storeRanks' => StoreRanks::between($period),
             'paywall' => PaywallFunnel::between($period),
             'whatsNew' => WhatsNewStories::between($period),
             'brailloo' => BraillooPromo::between($period),
             'customers' => Customers::portrait($purchases, $period),
             'brailleLanguages' => $this->brailleLanguages($period),
-            'subscriptionEvents' => $this->recentSubscriptionEvents(),
-            'recentUsers' => $this->recentUsers(),
-        ]);
+        ];
     }
 
     /**
@@ -75,7 +95,7 @@ class DashboardController extends Controller
 
         // Distinct installs per day; a week's point is the average day.
         $activeDaily = $this->perDay($this->events($period), 'COUNT(DISTINCT install_id)');
-        $installsDaily = $this->perDay($this->firstOpens($period), 'COUNT(DISTINCT install_id)');
+        $installsDaily = $this->installsBy($period, fn ($row) => $row->day);
         $translationsDaily = $this->perDay(DB::table('translations')->whereBetween('created_at', $period->range()), 'COUNT(*)');
 
         $inPeriod = Purchases::in($purchases, $period);
@@ -101,9 +121,9 @@ class DashboardController extends Controller
             ],
             [
                 'key' => 'newUsers',
-                'value' => $this->firstOpens($period)->distinct()->count('install_id'),
-                'previous' => $this->firstOpens($previous)->distinct()->count('install_id'),
-                'today' => $this->firstOpens($today)->distinct()->count('install_id'),
+                'value' => $this->installs($period),
+                'previous' => $this->installs($previous),
+                'today' => $this->installs($today),
                 'series' => $this->bucketed($installsDaily, $period),
             ],
             [
@@ -147,19 +167,16 @@ class DashboardController extends Controller
      */
     private function growth(Period $period, Collection $purchases): array
     {
-        $installs = $this->firstOpens($period)
-            ->selectRaw('DATE(created_at) as day, platform, COUNT(DISTINCT install_id) as count')
-            ->groupBy('day', 'platform')
-            ->get();
+        $installs = $this->installsBy($period, fn ($row) => $row->day.'|'.$row->platform);
 
         $points = [];
         foreach ($period->buckets() as $bucket) {
             $points[$bucket] = ['date' => $bucket, 'installsIos' => 0, 'installsAndroid' => 0, 'trialsIos' => 0, 'trialsAndroid' => 0];
         }
 
-        foreach ($installs as $row) {
-            $key = $row->platform === 'ios' ? 'installsIos' : 'installsAndroid';
-            $points[$period->bucketOf((string) $row->day)][$key] += (int) $row->count;
+        foreach ($installs as $group => $count) {
+            [$day, $platform] = explode('|', $group, 2);
+            $points[$period->bucketOf($day)][$platform === 'ios' ? 'installsIos' : 'installsAndroid'] += $count;
         }
 
         foreach (Purchases::in($purchases, $period)->where('trial', true) as $row) {
@@ -211,20 +228,17 @@ class DashboardController extends Controller
             $counts = [];
             $unplaced = 0;
 
-            $this->firstOpens($range)
-                ->selectRaw('locale, platform, COUNT(DISTINCT install_id) as count')
-                ->groupBy('locale', 'platform')
-                ->get()
-                ->each(function ($row) use (&$counts, &$unplaced) {
-                    $code = Country::fromLocale($row->locale);
-                    if ($code === null) {
-                        $unplaced += (int) $row->count;
+            foreach ($this->installsBy($range, fn ($row) => $row->locale.'|'.$row->platform) as $group => $count) {
+                [$locale, $platform] = explode('|', $group, 2);
+                $code = Country::fromLocale($locale);
+                if ($code === null) {
+                    $unplaced += $count;
 
-                        return;
-                    }
-                    $platform = $row->platform === 'ios' ? 'ios' : 'android';
-                    $counts[$code][$platform] = ($counts[$code][$platform] ?? 0) + (int) $row->count;
-                });
+                    continue;
+                }
+                $platform = $platform === 'ios' ? 'ios' : 'android';
+                $counts[$code][$platform] = ($counts[$code][$platform] ?? 0) + $count;
+            }
 
             return [$counts, $unplaced];
         };
@@ -261,10 +275,7 @@ class DashboardController extends Controller
      */
     private function newUsersBy(Period $period, Period $previous): array
     {
-        $byPlatform = fn (Period $range) => $this->firstOpens($range)
-            ->selectRaw('platform, COUNT(DISTINCT install_id) as count')
-            ->groupBy('platform')
-            ->pluck('count', 'platform');
+        $byPlatform = fn (Period $range) => $this->installsBy($range, fn ($row) => (string) $row->platform);
 
         $now = $byPlatform($period);
         $before = $byPlatform($previous);
@@ -281,7 +292,7 @@ class DashboardController extends Controller
             ->groupBy('role')
             ->get();
         $answered = $roles->whereNotNull('role')->sum('count');
-        $total = $this->firstOpens($period)->distinct()->count('install_id');
+        $total = $this->installs($period);
 
         $role = $roles->whereNotNull('role')
             ->map(fn ($row) => ['key' => (string) $row->role, 'count' => (int) $row->count])
@@ -292,14 +303,10 @@ class DashboardController extends Controller
         }
 
         $language = [];
-        $this->firstOpens($period)
-            ->selectRaw('locale, COUNT(DISTINCT install_id) as count')
-            ->groupBy('locale')
-            ->get()
-            ->each(function ($row) use (&$language) {
-                $code = strtolower((string) preg_replace('/[-_].*$/', '', (string) $row->locale)) ?: '';
-                $language[$code] = ($language[$code] ?? 0) + (int) $row->count;
-            });
+        foreach ($this->installsBy($period, fn ($row) => (string) $row->locale) as $locale => $count) {
+            $code = strtolower((string) preg_replace('/[-_].*$/', '', (string) $locale)) ?: '';
+            $language[$code] = ($language[$code] ?? 0) + $count;
+        }
         arsort($language);
 
         return [
@@ -321,16 +328,14 @@ class DashboardController extends Controller
      */
     private function heardFrom(Builder $installs, int $total): array
     {
-        $answers = fn () => DB::table('analytics_events')
+        $rows = DB::table('analytics_events')
             ->where('name', 'onboarding_answered')
             ->where('props->question', 'heard_from')
-            ->whereIn('install_id', $installs);
-
-        $latest = $answers()->selectRaw('MAX(id)')->groupBy('install_id');
-
-        $rows = $answers()
-            ->whereIn('id', $latest)
-            ->get(['props'])
+            ->whereIn('install_id', $installs)
+            ->orderBy('id')
+            ->get(['install_id', 'props'])
+            // Later answers replace earlier ones.
+            ->keyBy('install_id')
             ->map(fn ($row) => json_decode((string) $row->props, true)['answer'] ?? null)
             ->filter(fn ($answer) => is_string($answer) && $answer !== '')
             ->countBy()
@@ -385,7 +390,7 @@ class DashboardController extends Controller
                     ['key' => 'impressions', 'count' => $platform === 'ios' && $window ? (int) ($store['impressions'] ?? 0) : null],
                     ['key' => 'page_views', 'count' => $window ? (int) ($store['page_views'] ?? 0) : null],
                     ['key' => 'downloads', 'count' => $window ? (int) ($store['downloads'] ?? 0) : null],
-                    ['key' => 'first_opens', 'count' => $this->firstOpens($range)->where('platform', $platform)->distinct()->count('install_id')],
+                    ['key' => 'first_opens', 'count' => $this->installsBy($range, fn ($row) => (string) $row->platform)[$platform] ?? 0],
                     ['key' => 'trials', 'count' => $bought->where('trial', true)->count()],
                     ['key' => 'paid', 'count' => Purchases::newPayers($bought)],
                 ],
@@ -474,6 +479,69 @@ class DashboardController extends Controller
         return $this->events($period)
             ->where('name', 'app_opened')
             ->where('props->is_first_open', true);
+    }
+
+    /** How many installs were opened for the first time in the period. */
+    private function installs(Period $period): int
+    {
+        return $this->installsBy($period, fn () => 'all')['all'] ?? 0;
+    }
+
+    /**
+     * The same, per group: an install counts once in each group it is in.
+     *
+     * @param  callable(\stdClass): string  $group
+     * @return array<string, int>
+     */
+    private function installsBy(Period $period, callable $group): array
+    {
+        // Plain arrays: a year is thousands of rows, counted a dozen times.
+        $seen = [];
+        foreach ($this->firstOpenRows($period) as $row) {
+            $seen[$group($row)][$row->install_id] = true;
+        }
+        // Groups with equal counts keep the same order on every load.
+        ksort($seen);
+
+        return array_map(count(...), $seen);
+    }
+
+    /** @return array<int, \stdClass> install_id, platform, locale, created_at and day of each first open */
+    private function firstOpenRows(Period $period): array
+    {
+        [$from, $to] = $this->span(...$period->range());
+
+        foreach ($this->openRows as $read) {
+            if ($read['from'] <= $from && $read['to'] >= $to) {
+                return array_filter($read['rows'], fn ($row) => $row->created_at >= $from && $row->created_at <= $to);
+            }
+        }
+
+        return $this->loadFirstOpens($from, $to);
+    }
+
+    /** @return list<\stdClass> */
+    private function loadFirstOpens(string $from, string $to): array
+    {
+        $rows = DB::table('analytics_events')
+            ->whereBetween('created_at', [$from, $to])
+            ->where('name', 'app_opened')
+            ->where('props->is_first_open', true)
+            ->whereNotNull('install_id')
+            ->get(['install_id', 'platform', 'locale', 'created_at'])
+            ->each(function ($row) {
+                $row->day = substr((string) $row->created_at, 0, 10);
+            })
+            ->all();
+        $this->openRows[] = ['from' => $from, 'to' => $to, 'rows' => $rows];
+
+        return $rows;
+    }
+
+    /** @return array{0: string, 1: string} the two times as the database writes them */
+    private function span(mixed $from, mixed $to): array
+    {
+        return [Carbon::parse($from)->format('Y-m-d H:i:s'), Carbon::parse($to)->format('Y-m-d H:i:s')];
     }
 
     /** @return array<string, int> Y-m-d => value */

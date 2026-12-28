@@ -82,7 +82,11 @@ class Country
     {
         $counts = [];
 
-        DB::table('analytics_events')
+        // Each install's languages first: far fewer rows to join than every event.
+        $locales = DB::table('analytics_events')->select('install_id', 'locale')->whereNotNull('locale')->distinct();
+
+        DB::query()
+            ->fromSub($locales, 'analytics_events')
             ->join('users', 'users.install_id', '=', 'analytics_events.install_id')
             ->when($userIds, fn (QueryBuilder $q) => $q->whereIn('users.id', $userIds))
             ->selectRaw('analytics_events.locale as locale, COUNT(DISTINCT users.id) as count')

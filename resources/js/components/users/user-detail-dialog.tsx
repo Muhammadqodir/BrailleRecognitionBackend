@@ -14,6 +14,7 @@ interface UserTranslation {
     lang: string;
     text: string;
     image_url: string | null;
+    thumb_url: string | null;
     engine: 'device' | 'server';
     rating: number | null;
     created_at: string;
@@ -154,7 +155,7 @@ export function UserDetailDialog({ userId, detailUrl, translationsUrl, onOpenCha
                                     <div className="flex flex-col gap-2">
                                         {user.translations.map((translation) => (
                                             <div key={translation.id} className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
-                                                <ScanThumb url={translation.image_url} />
+                                                <ScanThumb url={translation.thumb_url} />
                                                 <div className="min-w-0 flex-1">
                                                     <div className="truncate text-sm font-medium">
                                                         {translation.text || <span className="text-muted-foreground">No text found</span>}

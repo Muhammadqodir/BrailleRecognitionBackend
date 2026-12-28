@@ -18,6 +18,8 @@ export interface DatasetRow {
     image_url: string | null;
     /** A smaller picture, turned and cropped as the page is trained on. */
     thumb_url: string;
+    /** The same, for the table's little squares. */
+    small_url: string;
     split: 'train' | 'val' | 'test';
     status: 'todo' | 'done' | 'skipped';
     skip_reason: string | null;
@@ -158,7 +160,7 @@ export function getDatasetColumns({ sort, direction, onSort, tagNames, busy, onT
                             onPreview(row.original);
                         }}
                     >
-                        <ScanThumb url={row.original.thumb_url} className="size-9" />
+                        <ScanThumb url={row.original.small_url} className="size-9" />
                     </button>
                     <div className="min-w-0">
                         <div className="font-medium tabular-nums">#{row.original.id}</div>

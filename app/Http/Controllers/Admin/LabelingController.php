@@ -132,9 +132,9 @@ class LabelingController extends Controller
     }
 
     /** The page as it is trained on (turned and cropped), small enough for the Dataset page's photo grid. */
-    public function thumb(LabelPage $labelPage): BinaryFileResponse
+    public function thumb(Request $request, LabelPage $labelPage): BinaryFileResponse
     {
-        $file = $labelPage->thumbFile();
+        $file = $labelPage->thumbFile($request->boolean('small'));
         abort_unless($file !== null, 404);
 
         return response()->file($file, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=604800']);

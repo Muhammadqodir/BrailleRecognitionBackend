@@ -11,6 +11,7 @@ use App\Support\Sql;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -90,7 +91,8 @@ class UserController extends Controller
             'providerCounts' => $this->counts('auth_provider'),
             'roleCounts' => $this->counts('role', 12),
             'planCounts' => $this->planCounts(),
-            'countryCounts' => Country::counts(),
+            // Counted over every event, and it hardly moves in a few minutes.
+            'countryCounts' => Cache::remember('admin:user-countries', now()->addMinutes(10), fn () => Country::counts()),
             'filters' => [
                 'search' => $request->string('search')->value() ?: null,
                 'provider' => $providers,
@@ -136,7 +138,7 @@ class UserController extends Controller
             ]),
             'translations_count' => $user->translations_count,
             'translations' => $user->translations()
-                ->select(['id', 'lang', 'result', 'result_marked', 'rating', 'created_at'])
+                ->select(['id', 'lang', 'result', 'input_file', 'result_marked', 'rating', 'created_at'])
                 ->selectRaw("{$engine} as engine")
                 ->latest('id')
                 ->limit(12)
@@ -146,6 +148,7 @@ class UserController extends Controller
                     'lang' => $translation->lang,
                     'text' => mb_strimwidth(trim((string) $translation->result), 0, 140, '…'),
                     'image_url' => $translation->markedImageUrl(),
+                    'thumb_url' => $translation->thumbUrl(),
                     'engine' => $translation->engine,
                     'rating' => $translation->rating,
                     'created_at' => $translation->created_at,

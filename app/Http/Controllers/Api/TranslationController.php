@@ -171,7 +171,7 @@ class TranslationController extends Controller
         $translation->fill(array_filter($validated, fn ($v) => $v !== null));
         $translation->save();
         if (isset($old)) {
-            Storage::disk('public')->delete($old);
+            Translation::deletePhoto($old);
         }
 
         return response()->json(['message' => 'Updated.', 'data' => $translation]);

@@ -21,6 +21,9 @@ final class Period
 
     private const MAX_DAYS = 731;
 
+    /** @var array<string, string> weeks already worked out by bucketOf() */
+    private array $weeks = [];
+
     private function __construct(
         public readonly CarbonImmutable $from,
         public readonly CarbonImmutable $to,
@@ -108,6 +111,11 @@ final class Period
             return $date;
         }
 
+        return $this->weeks[$date] ??= $this->weekOf($date);
+    }
+
+    private function weekOf(string $date): string
+    {
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date)->startOfWeek();
 
         return $day->max($this->from)->toDateString();
