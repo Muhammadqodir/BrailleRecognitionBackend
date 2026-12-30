@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
+use App\Models\LabelPage;
+use App\Models\Translation;
 use App\Support\Period;
 use App\Support\Site;
 use App\Support\VisitorIp;
@@ -11,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -41,13 +45,24 @@ class PhotoTranslatorTest extends TestCase
         ]]);
         // More than the browser may see, to prove the extra is dropped.
         $this->service = ['ok' => true, 'unclear' => false, 'lang' => 'EN2', 'text' => 'hello', 'braille' => '⠓⠑⠇⠇⠕',
-            'boxes' => [[0.12345, 0.2, 0.03, 0.04, 'h', 0.987]], 'scores' => [0.9], 'model' => 'h8', 'ms' => 900];
+            'boxes' => [[0.12345, 0.2, 0.03, 0.04, 'h', 19, 0.987], [0.2, 0.2, 0.03, 0.04, null, 5]], 'turn' => 1, 'scores' => [0.9], 'model' => 'h8', 'ms' => 900,
+            'keep' => ['photo' => base64_encode(self::jpeg()), 'scan' => ['engine' => 'web', 'model' => 'h8', 'width' => 60, 'height' => 40, 'turn' => 90, 'unclear' => false,
+                'lang_guess' => ['best' => 'EN'], 'cells' => [[7.4, 8, 9.2, 9.6, 19, 0.987, 4.2]]]]];
+        Storage::fake('public');
         Http::preventStrayRequests();
         Http::fake([
             'challenges.cloudflare.com/*' => fn () => Http::response($this->human
                 ? ['success' => true, 'hostname' => config('site.host'), 'action' => 'photo'] : ['success' => false]),
             '127.0.0.1:9999/*' => fn () => is_callable($this->service) ? ($this->service)() : Http::response($this->service),
         ]);
+    }
+
+    private static function jpeg(): string
+    {
+        ob_start();
+        imagejpeg(imagecreatetruecolor(60, 40));
+
+        return ob_get_clean();
     }
 
     private function token(?string $visitor = null): string
@@ -110,14 +125,74 @@ class PhotoTranslatorTest extends TestCase
     {
         $r = $this->read()->assertOk()->assertHeaderMissing('Access-Control-Allow-Origin');
         $this->assertSame(
-            ['ok' => true, 'text' => 'hello', 'braille' => '⠓⠑⠇⠇⠕', 'boxes' => [[0.123, 0.2, 0.03, 0.04, 'h']], 'code' => 'EN2', 'lang' => 'en', 'unclear' => false, 'left' => 3],
+            ['ok' => true, 'text' => 'hello', 'braille' => '⠓⠑⠇⠇⠕', 'boxes' => [[0.123, 0.2, 0.03, 0.04, 'h', 19], [0.2, 0.2, 0.03, 0.04, null, 5]], 'turn' => 1, 'code' => 'EN2', 'lang' => 'en', 'unclear' => false, 'left' => 3],
             $r->json());
         Http::assertSent(fn ($q) => str_starts_with($q->url(), 'http://127.0.0.1:9999/read?lang=auto&fallback=EN2') && $q->hasHeader('X-Ocr-Secret', 'service-secret'));
 
         $row = (array) DB::table('web_scans')->first();
-        $this->assertSame(['ok', 'EN2', 1], [$row['status'], $row['lang'], $row['cells']]);
+        $this->assertSame(['ok', 'EN2', 2], [$row['status'], $row['lang'], $row['cells']]);
         $this->assertStringNotContainsString('203.0.113.5', json_encode($row));
         $this->assertStringNotContainsString('hello', json_encode($row));
+    }
+
+    public function test_a_reading_is_kept_for_the_dashboard_and_labeling(): void
+    {
+        $this->read()->assertOk();
+        $scan = Translation::sole();
+        $this->assertNull($scan->user_id);
+        $this->assertSame(['EN2', 'hello', '⠓⠑⠇⠇⠕'], [$scan->lang, $scan->result, $scan->result_braille]);
+        $this->assertSame(self::jpeg(), Storage::disk('public')->get($scan->input_file));
+        // Nothing that says who sent it, where from or under what file name.
+        foreach ([$this->visitor, '203.0.113.5', VisitorIp::hash(Request::create('/', server: ['REMOTE_ADDR' => '203.0.113.5'])), 'page.jpg'] as $who) {
+            $this->assertStringNotContainsString($who, json_encode($scan->getAttributes()));
+        }
+
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $this->actingAs($admin, 'admin');
+        $list = fn (array $q) => $this->get(route('admin.translations', $q))->assertOk()->viewData('page')['props']['translations'];
+        $row = $list(['engine' => ['web', 'device']])['data'][0];
+        $this->assertSame(['web', true, null], [$row['engine'], $row['can_tune'], $row['user']]);
+        $this->assertSame(0, $list(['engine' => ['device', 'server']])['total']);
+        $this->getJson(route('admin.translations.show', $scan))->assertOk()->assertJsonPath('data.engine', 'web')->assertJsonPath('data.cells.0.4', 19)
+            ->assertJsonPath('data.photo_url', fn ($url) => str_ends_with($url, $scan->input_file))->assertJsonPath('data.detected_lang', 'EN')->assertJsonPath('data.unclear', false);
+
+        // The labeling queue takes it, for training only: nobody can tell whose it is, so it is never a test page.
+        $this->artisan('labels:queue')->assertSuccessful();
+        $this->assertSame('train', LabelPage::sole()->split);
+        $this->get(route('admin.translations.tune', $scan))->assertRedirect();
+
+        // The app's own numbers leave it out.
+        $props = $this->get(route('admin.dashboard'))->assertOk()->viewData('page')['props'];
+        $this->assertSame(0, collect($props['kpis'])->firstWhere('key', 'translations')['value']);
+        $this->assertSame(0, $props['translationVolume']['total']);
+
+        $file = $scan->input_file;
+        $scan->delete();
+        Storage::disk('public')->assertMissing($file);
+    }
+
+    public function test_only_readings_are_kept_and_the_text_comes_even_when_keeping_fails(): void
+    {
+        $answer = $this->service;
+        $this->service = ['ok' => false, 'reason' => 'no_braille'];
+        $this->read()->assertStatus(422);
+        $this->service = ['unclear' => true] + $answer;
+        $this->read()->assertOk();
+        $this->assertSame(1, Translation::count());
+
+        \Schema::drop('label_pages');
+        \Schema::drop('translations');
+        $this->read()->assertOk()->assertJson(['text' => 'hello']);
+        $this->assertCount(1, Storage::disk('public')->allFiles('scans'));
+    }
+
+    public function test_page_says_photos_are_kept(): void
+    {
+        foreach (array_keys(Site::locales()) as $locale) {
+            $this->get(Site::path('photo', $locale))->assertSee('href="'.route('privacy.policy').'"', false)->assertSee(__('home.tip1_p', [], $locale), false);
+        }
+        $this->get(Site::path('photo', 'en'))->assertSee('We keep the photo and its text')->assertDontSee('deleted right after');
+        $this->get(route('privacy.policy'))->assertSee('we save the photo')->assertDontSee('deleted right after');
     }
 
     public function test_visitor_limit_then_the_way_to_the_app(): void

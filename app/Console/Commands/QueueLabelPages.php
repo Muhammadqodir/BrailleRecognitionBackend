@@ -7,17 +7,18 @@ use App\Models\Translation;
 use App\Support\LabelQueue;
 use App\Support\Sql;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Puts phone scans into the labeling queue: every scan read on the phone
- * whose photo this server still holds. Re-running adds new scans and
+ * Puts scans into the labeling queue: every scan read on the phone or by the
+ * website's photo translator whose photo this server still holds. Re-running adds new scans and
  * re-scores the pages not labeled yet.
  */
 class QueueLabelPages extends Command
 {
     protected $signature = 'labels:queue';
 
-    protected $description = 'Add phone scans to the labeling queue and re-score the unlabeled ones';
+    protected $description = 'Add phone and website scans to the labeling queue and re-score the unlabeled ones';
 
     public function handle(): int
     {
@@ -27,7 +28,7 @@ class QueueLabelPages extends Command
 
         Translation::query()
             ->where('input_file', 'like', Translation::SCAN_DIR.'/%')
-            ->whereRaw(Sql::json('result_json', 'engine')." = 'device'")
+            ->whereIn(DB::raw(Sql::json('result_json', 'engine')), Translation::KEPT_ENGINES)
             ->select(['id', 'user_id', 'result_json'])
             ->chunkById(200, function ($translations) use ($queued, &$added) {
                 foreach ($translations as $translation) {

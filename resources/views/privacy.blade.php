@@ -37,11 +37,13 @@
     </li>
     <li>
         <strong>Photos you translate on this website.</strong> On the photo translator page, your photo is sent to our
-        server, read there and deleted right after, even if the reading fails. We do not save the photo or
-        its text, and we do not use them to train our models. For the limits and our statistics we keep a
-        record of each try: the time, the page language, the braille language, the number of braille cells,
-        whether it worked, a random visitor number and a scrambled form of your IP address that does not
-        show the address itself.
+        server and read there. If it can be read, we save the photo, the recognised braille and the translated
+        text, but not your name, visitor number or IP address with them. We use them to check how well the
+        translator reads and to improve it, as described below. If a photo cannot be read, we do not save it. For the
+        limits and our statistics we also keep a separate record of each try: the time, the page language,
+        the braille language, the number of braille cells, whether it worked, a random visitor number and a
+        scrambled form of your IP address that does not show the address itself. Please do not upload pages
+        with private information that you do not want us to keep.
     </li>
     <li>
         <strong>A cookie for the photo translator.</strong> When you upload a photo on this website, a cookie with a
@@ -72,7 +74,7 @@
     <li>To understand how the app is used and fix problems.</li>
     <li>
         <strong>To improve braille recognition.</strong> Our team may look at photos of braille pages
-        scanned with the app and mark the braille cells on them by hand. These marked photos are used to
+        scanned with the app or translated on this website and mark the braille cells on them by hand. These marked photos are used to
         train and test our recognition models, which then ship in the app. Training runs on our servers
         and on cloud computing services (currently Kaggle, a Google service), to which photos are copied
         only for the duration of the training. The trained models do not contain your photos, and we do
@@ -105,8 +107,9 @@
 <p>
     We keep your account, photos and history until you delete them or your account. Usage events are kept
     for analysis and are no longer linked to you once your account is deleted.
-    Records of website photo translations are deleted after about 90 days. Daily totals, which are not
-    about any person, are kept.
+    Photos translated on this website, with their braille and text, are kept for as long as they help us
+    check and improve braille recognition, or until you ask us to delete them. The separate records of
+    each try are deleted after about 90 days. Daily totals, which are not about any person, are kept.
 </p>
 
 <h2>Your choices</h2>
@@ -116,6 +119,9 @@
     <li><strong>Delete your account:</strong> in the app, go to Profile &gt; Account &gt; Delete Account,
         or use the <a href="{{ route('profile.deletion.form') }}">account deletion form</a>. Your account,
         history and photos are deleted from our server.</li>
+    <li><strong>Delete a photo you translated on this website:</strong> email us at
+        <a href="mailto:info@alfocus.uz">info@alfocus.uz</a> with the day and about what time you uploaded
+        it, and what is on the page. They are saved without your name, so we need this to find yours.</li>
     <li><strong>Opt out of training:</strong> email us at <a href="mailto:info@alfocus.uz">info@alfocus.uz</a>
         and we will exclude your photos from future training while keeping your history.</li>
 </ul>

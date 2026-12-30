@@ -98,7 +98,7 @@ class DashboardController extends Controller
         // Distinct installs per day; a week's point is the average day.
         $activeDaily = $this->perDay($this->events($period), 'COUNT(DISTINCT install_id)');
         $installsDaily = $this->installsBy($period, fn ($row) => $row->day);
-        $translationsDaily = $this->perDay(DB::table('translations')->whereBetween('created_at', $period->range()), 'COUNT(*)');
+        $translationsDaily = $this->perDay($this->appScans()->whereBetween('created_at', $period->range()), 'COUNT(*)');
 
         $inPeriod = Purchases::in($purchases, $period);
         $inPrevious = Purchases::in($purchases, $previous);
@@ -147,8 +147,8 @@ class DashboardController extends Controller
             [
                 'key' => 'translations',
                 'value' => array_sum($translationsDaily),
-                'previous' => DB::table('translations')->whereBetween('created_at', $previous->range())->count(),
-                'today' => DB::table('translations')->whereBetween('created_at', $today->range())->count(),
+                'previous' => $this->appScans()->whereBetween('created_at', $previous->range())->count(),
+                'today' => $this->appScans()->whereBetween('created_at', $today->range())->count(),
                 'series' => $this->bucketed($translationsDaily, $period),
             ],
             [
@@ -188,10 +188,16 @@ class DashboardController extends Controller
         return array_values($points);
     }
 
+    /** The app's scans. The website's readings are kept beside them with no user, and have a card of their own. */
+    private function appScans(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('translations')->whereNotNull('user_id');
+    }
+
     /** @return array{points: list<array{date: string, found: int, empty: int}>, total: int, found: int} */
     private function translationVolume(Period $period): array
     {
-        $rows = DB::table('translations')
+        $rows = $this->appScans()
             ->whereBetween('created_at', $period->range())
             ->selectRaw('DATE(created_at) as day, COUNT(*) as total, SUM(CASE WHEN '.Sql::emptyResult().' THEN 1 ELSE 0 END) as empty_count')
             ->groupBy('day')
@@ -428,6 +434,7 @@ class DashboardController extends Controller
     private function brailleLanguages(Period $period): array
     {
         return Translation::query()
+            ->whereNotNull('user_id')
             ->whereBetween('created_at', $period->range())
             ->selectRaw('lang, COUNT(*) as count,
                 SUM(CASE WHEN '.Sql::emptyResult().' THEN 1 ELSE 0 END) as empty_count,

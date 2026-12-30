@@ -6,7 +6,8 @@ use App\Models\LabelPage;
 use App\Models\Translation;
 
 /**
- * Which phone scans to label, and in what order.
+ * Which scans to label, and in what order: those read on the phone, and the
+ * website's.
  *
  * Cells are [x1, y1, x2, y2, pattern, ...] in photo pixels. The phone stores
  * [.., pattern, detector score, dot margin] (the smallest |logit| of the six
@@ -39,13 +40,13 @@ class LabelQueue
         return $mod === 0 ? 'test' : 'train';
     }
 
-    /** Whether a scan can be labeled: read on the phone, its photo kept here, the photo's size known. */
+    /** Whether a scan can be labeled: its photo and cells kept here, the photo's size known. */
     public static function labelable(Translation $translation): bool
     {
         [, $width, $height] = self::modelCells($translation);
         $meta = json_decode((string) $translation->result_json, true);
 
-        return $translation->storedPhotoPath() !== null && ($meta['engine'] ?? null) === 'device' && $width > 0 && $height > 0;
+        return $translation->storedPhotoPath() !== null && in_array($meta['engine'] ?? null, Translation::KEPT_ENGINES, true) && $width > 0 && $height > 0;
     }
 
     /** The scan's page in the queue, added and scored now if it is not there yet. */
@@ -54,7 +55,8 @@ class LabelQueue
         $score = self::score(self::modelCells($translation)[0], []);
 
         return LabelPage::createOrFirst(['translation_id' => $translation->id], [
-            'split' => self::split((int) $translation->user_id),
+            // Nobody can tell which website readings are one person's, so none is held out for testing.
+            'split' => $translation->user_id === null ? 'train' : self::split($translation->user_id),
             'priority' => $score['priority'],
             'issues' => $score['issues'],
         ]);

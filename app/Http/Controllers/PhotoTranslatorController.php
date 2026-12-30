@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Translation;
 use App\Support\AppLink;
 use App\Support\Site;
 use App\Support\VisitorIp;
@@ -21,7 +22,9 @@ use Throwable;
 /**
  * The website's photo translator: the page, and the two calls it makes. The
  * photo goes from PHP's upload temp file (gone when the request ends) to the
- * recognition service on this machine, and is kept nowhere.
+ * recognition service on this machine. A photo that could be read is kept with
+ * its reading (Translation::keepWebReading), for the dashboard and training, as
+ * the privacy policy says; one that could not is kept nowhere.
  *
  * Answers say what was read, or one short reason why not. How sure the
  * reading was, by what, and how fast is never part of one.
@@ -132,8 +135,10 @@ class PhotoTranslatorController extends Controller
         }
 
         $unclear = (bool) ($r['unclear'] ?? false);
-        $boxes = array_map(fn ($b) => [round((float) $b[0], 3), round((float) $b[1], 3), round((float) $b[2], 3), round((float) $b[3], 3), (string) $b[4]], $r['boxes'] ?? []);
+        // Where each cell is on the photo turned as below, what it reads as (null: not part of the text), and its dots.
+        $boxes = array_map(fn ($b) => [round((float) $b[0], 3), round((float) $b[1], 3), round((float) $b[2], 3), round((float) $b[3], 3), $b[4] === null ? null : (string) $b[4], (int) ($b[5] ?? 0) & 63], $r['boxes'] ?? []);
         WebScans::finish($place, $unclear ? 'unclear' : 'ok', null, $r['lang'], count($boxes));
+        $this->keep($r);
         $left = WebScans::left($visitor);
         if (! $unclear && WebScans::usedUp($visitor)) {
             WebScans::count('limit');
@@ -144,11 +149,31 @@ class PhotoTranslatorController extends Controller
             'text' => (string) $r['text'],
             'braille' => (string) $r['braille'],
             'boxes' => $boxes,
+            'turn' => (int) ($r['turn'] ?? 0) & 3,
             'code' => $r['lang'],
             'lang' => self::LANGS[$r['lang']],
             'unclear' => $unclear,
             'left' => $left,
         ] + ($left === 0 ? ['back' => $this->day($visitor, $locale)] : []))->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Keeps the reading. The visitor gets their text whether or not it could be kept.
+     *
+     * @param  array<string, mixed>  $r
+     */
+    private function keep(array $r): void
+    {
+        $jpeg = base64_decode((string) ($r['keep']['photo'] ?? ''), true);
+        if (! $jpeg || ! is_array($r['keep']['scan'] ?? null)) {
+            return;
+        }
+        try {
+            Translation::keepWebReading($jpeg, $r['keep']['scan'], $r['lang'], (string) $r['text'], (string) $r['braille']);
+        } catch (Throwable $e) {
+            // The type only: a database error's message would carry the text.
+            Log::error('Photo translator: a reading could not be kept', ['type' => $e::class]);
+        }
     }
 
     /** @param array<string, mixed> $more */

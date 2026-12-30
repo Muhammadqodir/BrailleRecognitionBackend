@@ -23,18 +23,18 @@ export interface TranslationRow {
     /** A small copy for the list; the picture itself for scans the OCR host read. */
     thumb_url: string | null;
     lang: string;
-    engine: 'device' | 'server';
+    engine: 'device' | 'web' | 'server';
     rating: number | null;
     is_fav: boolean;
     /** Where the scan is in the labeling queue, null when it is not there. */
     label_status: 'todo' | 'done' | 'skipped' | null;
-    /** A phone scan with its photo kept on the server: it can be opened in the labeling editor. */
+    /** A phone or website scan with its photo kept on the server: it can be opened in the labeling editor. */
     can_tune: boolean;
     user: TranslationUser | null;
     created_at: string;
 }
 
-export const ENGINE_LABELS: Record<TranslationRow['engine'], string> = { device: 'Phone', server: 'OCR server' };
+export const ENGINE_LABELS: Record<TranslationRow['engine'], string> = { device: 'Phone', web: 'Website', server: 'OCR server' };
 
 interface ColumnsOptions {
     sort: string;
@@ -114,7 +114,7 @@ export function getTranslationColumns({ sort, direction, onSort, onUserClick, tu
                 row.original.user ? (
                     <span className="block truncate text-muted-foreground">{displayName(row.original.user)}</span>
                 ) : (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-muted-foreground">{row.original.engine === 'web' ? 'Website visitor' : '—'}</span>
                 ),
         },
         {

@@ -39,6 +39,7 @@ interface TranslationDetail {
     detect_margin: number | null;
     readable_langs: string[];
     turn: number | null;
+    unclear: boolean;
     label_status: TranslationRow['label_status'];
     can_tune: boolean;
 }
@@ -79,6 +80,7 @@ export function TranslationDetailDialog({ translationId, detailUrl, onOpenChange
                             <div className="flex flex-wrap items-center gap-1.5">
                                 <Pill>{translation.lang}</Pill>
                                 <Pill>{ENGINE_LABELS[translation.engine]}</Pill>
+                                {translation.unclear && <Pill>unclear</Pill>}
                                 {translation.is_fav && <Pill>favourite</Pill>}
                                 <RatingMark rating={translation.rating} />
                                 <span className="text-xs text-muted-foreground">{formatDateTime(translation.created_at)}</span>
@@ -98,7 +100,7 @@ export function TranslationDetailDialog({ translationId, detailUrl, onOpenChange
                         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                             <div className="grid min-w-0 grid-cols-1 content-start gap-3 sm:grid-cols-2">
                                 <ScanImage label="Photo" url={translation.photo_url} />
-                                {translation.engine === 'device' ? (
+                                {translation.engine !== 'server' ? (
                                     <MarkedScan url={translation.photo_url} cells={translation.cells} width={translation.width} height={translation.height} />
                                 ) : (
                                     <ScanImage label="Marked by the OCR server" url={translation.marked_url} />
@@ -137,7 +139,7 @@ export function TranslationDetailDialog({ translationId, detailUrl, onOpenChange
                                     <DetailField
                                         label="Account"
                                         value={
-                                            translation.user && (
+                                            translation.user === null && translation.engine === 'web' ? 'Website visitor' : translation.user && (
                                                 <button type="button" className="hover:underline" onClick={() => translation.user && onUserClick(translation.user.id)}>
                                                     {displayName(translation.user)}
                                                 </button>

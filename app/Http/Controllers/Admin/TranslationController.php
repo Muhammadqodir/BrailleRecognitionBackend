@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,7 +23,7 @@ class TranslationController extends Controller
     /** @var list<string> */
     private const SORTABLE = ['created_at', 'lang'];
 
-    private const ENGINES = ['device', 'server'];
+    private const ENGINES = ['device', 'web', 'server'];
 
     private const RATINGS = ['up', 'down', 'none'];
 
@@ -58,7 +59,7 @@ class TranslationController extends Controller
             })
             ->when($userId !== null, fn (Builder $query) => $query->where('user_id', $userId))
             ->when($langs !== [], fn (Builder $query) => $query->whereIn('lang', $langs))
-            ->when(count($engines) === 1, fn (Builder $query) => $query->whereRaw("{$engine} = ?", $engines))
+            ->when($engines !== [], fn (Builder $query) => $query->whereIn(DB::raw($engine), $engines))
             ->when($ratings !== [], function (Builder $query) use ($ratings) {
                 $query->where(function (Builder $q) use ($ratings) {
                     if (in_array('up', $ratings, true)) {
@@ -91,9 +92,9 @@ class TranslationController extends Controller
             'is_fav' => $translation->is_fav,
             // todo, done or skipped once the scan is in the labeling queue.
             'label_status' => $translation->labelPage?->status,
-            // A phone scan whose photo is kept here can be opened in the labeling editor.
+            // A scan whose photo and cells are kept here can be opened in the labeling editor.
             'can_tune' => $translation->labelPage !== null
-                || ($translation->engine === 'device' && $translation->storedPhotoPath() !== null && (int) $translation->photo_width > 0),
+                || (in_array($translation->engine, Translation::KEPT_ENGINES, true) && $translation->storedPhotoPath() !== null && (int) $translation->photo_width > 0),
             'user' => $translation->user ? [
                 'id' => $translation->user->id,
                 'name' => $translation->user->name,
@@ -147,22 +148,22 @@ class TranslationController extends Controller
         $meta = json_decode((string) $translation->result_json, true);
         $meta = is_array($meta) ? $meta : [];
 
-        $device = ($meta['engine'] ?? null) === 'device';
+        $kept = in_array($meta['engine'] ?? null, Translation::KEPT_ENGINES, true);
 
         return response()->json(['data' => [
             'id' => $translation->id,
             'text' => $translation->result,
             'braille' => $translation->result_braille,
             'image_url' => $translation->markedImageUrl(),
-            // The phone keeps the plain photo and the boxes it found, and the
+            // The phone and the website keep the plain photo and the boxes found, and the
             // dashboard draws the marks over it, as the app does. The OCR host
             // stored a marked-up picture of its own instead.
-            'photo_url' => $device ? $translation->markedImageUrl() : $translation->ocrHostUrl($translation->input_file),
-            'marked_url' => $device ? null : $translation->markedImageUrl(),
+            'photo_url' => $kept ? $translation->markedImageUrl() : $translation->ocrHostUrl($translation->input_file),
+            'marked_url' => $kept ? null : $translation->markedImageUrl(),
             'width' => isset($meta['width']) ? (int) $meta['width'] : null,
             'height' => isset($meta['height']) ? (int) $meta['height'] : null,
             // [x1, y1, x2, y2, dot pattern] in photo pixels.
-            'cells' => $device ? collect((array) ($meta['cells'] ?? []))
+            'cells' => $kept ? collect((array) ($meta['cells'] ?? []))
                 ->filter(fn ($cell) => is_array($cell) && count($cell) >= 5)
                 ->map(fn (array $cell) => array_map('floatval', array_slice($cell, 0, 5)))
                 ->values() : [],
@@ -178,7 +179,7 @@ class TranslationController extends Controller
             ] : null,
             'created_at' => $translation->created_at,
             // What the recogniser reported about itself; the per-cell boxes are left out.
-            'engine' => $device ? 'device' : 'server',
+            'engine' => $kept ? $meta['engine'] : 'server',
             'backend' => $meta['backend'] ?? null,
             'model' => $meta['model'] ?? null,
             'size' => isset($meta['width'], $meta['height']) ? "{$meta['width']}×{$meta['height']}" : null,
@@ -192,8 +193,10 @@ class TranslationController extends Controller
                 ->map(fn ($score, $lang) => ['lang' => (string) $lang, 'score' => (float) $score])
                 ->values(),
             'detect_margin' => isset($meta['lang_guess']['margin']) ? (float) $meta['lang_guess']['margin'] : null,
-            'readable_langs' => $device && ! empty($meta['cells']) ? self::READABLE_LANGS : [],
+            'readable_langs' => $kept && ! empty($meta['cells']) ? self::READABLE_LANGS : [],
             'turn' => $meta['turn'] ?? null,
+            // The website told the visitor that some letters may be wrong.
+            'unclear' => (bool) ($meta['unclear'] ?? false),
             'label_status' => $translation->labelPage?->status,
             'can_tune' => $translation->labelPage !== null || LabelQueue::labelable($translation),
         ]]);
@@ -208,7 +211,7 @@ class TranslationController extends Controller
     {
         $page = $translation->labelPage;
         if ($page === null) {
-            // Only scans read on the phone, with their photo kept here, can be labeled.
+            // Only scans with their photo and cells kept here can be labeled.
             abort_unless(LabelQueue::labelable($translation), 404);
             $page = LabelQueue::add($translation);
         }
@@ -238,8 +241,8 @@ class TranslationController extends Controller
         $lang = $request->validate(['lang' => ['required', Rule::in(self::READABLE_LANGS)]])['lang'];
 
         $meta = json_decode((string) $translation->result_json, true);
-        if (! is_array($meta) || ($meta['engine'] ?? null) !== 'device' || empty($meta['cells']) || empty($meta['width']) || empty($meta['height'])) {
-            return response()->json(['message' => 'Only scans read on the phone keep the cells needed to read them again.'], 422);
+        if (! is_array($meta) || ! in_array($meta['engine'] ?? null, Translation::KEPT_ENGINES, true) || empty($meta['cells']) || empty($meta['width']) || empty($meta['height'])) {
+            return response()->json(['message' => 'Only scans read on the phone or the website keep the cells needed to read them again.'], 422);
         }
 
         if (! BrailleReader::installed()) {

@@ -81,7 +81,7 @@ export default function Translations({ translations, langCounts, engineCounts, f
     return (
         <DashboardLayout
             title="Translations"
-            description="Every photo the app has read"
+            description="Every photo read by the app and the website"
             flush
             actions={
                 <TableSearch
@@ -129,7 +129,7 @@ export default function Translations({ translations, langCounts, engineCounts, f
                         title="Read by"
                         selected={filters.engine}
                         onChange={(values) => navigate({ engine: values })}
-                        options={(['device', 'server'] as const).map((engine) => ({
+                        options={(['device', 'web', 'server'] as const).map((engine) => ({
                             label: ENGINE_LABELS[engine],
                             value: engine,
                             count: engineCounts[engine] ?? 0,

@@ -75,7 +75,8 @@ class ExportLabels extends Command
                     $base = "{$dir}/det";
                 } else {
                     // A few people's pages held out to pick the best epoch on.
-                    $split = crc32('val'.$page->translation->user_id) % 20 === 0 ? 'val' : 'train';
+                    $user = $page->translation->user_id;
+                    $split = $user !== null && crc32('val'.$user) % 20 === 0 ? 'val' : 'train';
                     $base = "{$dir}/det";
                 }
                 $sub = $split ? "/{$split}" : '';

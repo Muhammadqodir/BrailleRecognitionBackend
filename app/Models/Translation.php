@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Translation extends Model
 {
@@ -38,6 +39,13 @@ class Translation extends Model
      */
     public const SCAN_DIR = 'scans';
 
+    /**
+     * Who read a scan (result_json's engine) with its photo and cells kept
+     * here, so its marks can be redrawn, read again and labeled: the phone, or
+     * this website's photo translator, whose readings have no user.
+     */
+    public const KEPT_ENGINES = ['device', 'web'];
+
     /** Small copies of those photos for the admin lists, under the same names, made by thumbFile(). */
     public const THUMB_DIR = 'scan-thumbs';
 
@@ -59,6 +67,26 @@ class Translation extends Model
         $path = (string) $this->input_file;
 
         return str_starts_with($path, self::SCAN_DIR.'/') ? $path : null;
+    }
+
+    /** Keeps one reading of the website's photo translator: the photo as it was read, and the scan as the app stores one. */
+    public static function keepWebReading(string $jpeg, array $scan, string $lang, string $text, string $braille): self
+    {
+        $path = self::SCAN_DIR.'/'.Str::uuid().'.jpg';
+        $disk = Storage::disk('public');
+        if (! $disk->put($path, $jpeg)) {
+            throw new \RuntimeException('The photo could not be saved.');
+        }
+        try {
+            return self::create([
+                'lang' => $lang, 'result' => $text, 'result_braille' => $braille,
+                'result_json' => json_encode(['engine' => 'web'] + $scan),
+                'input_file' => $path, 'result_marked' => $disk->url($path),
+            ]);
+        } catch (\Throwable $e) {
+            $disk->delete($path);
+            throw $e;
+        }
     }
 
     public function deleteStoredPhoto(): void

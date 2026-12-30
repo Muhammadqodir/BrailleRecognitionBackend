@@ -27,11 +27,14 @@ class Sql
 
     /**
      * Where a translation was read: "device" when the phone recognised it,
-     * "server" for everything else (the OCR host, and all legacy rows).
+     * "web" for the website's photo translator, "server" for everything else
+     * (the OCR host, and all legacy rows).
      */
     public static function engine(): string
     {
-        return 'CASE WHEN '.self::json('result_json', 'engine')." = 'device' THEN 'device' ELSE 'server' END";
+        $engine = self::json('result_json', 'engine');
+
+        return "CASE {$engine} WHEN 'device' THEN 'device' WHEN 'web' THEN 'web' ELSE 'server' END";
     }
 
     /** A translation that found no text. */
