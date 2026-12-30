@@ -27,6 +27,10 @@ return [
     'copied' => 'Kopiert',
     'braille' => 'Braille',
     'marked' => 'Dein Foto mit jedem Buchstaben auf seiner Zelle',
+    'open' => 'Foto groß anzeigen',
+    'close' => 'Schließen',
+    'zoom_in' => 'Vergrößern',
+    'zoom_out' => 'Verkleinern',
     'another' => 'Weiteres Foto übersetzen',
     'unclear' => 'Dieses Foto war schwer zu lesen, einige Buchstaben können falsch sein. Es wurde nicht gezählt. Ein schärferes Foto mit Licht von der Seite hilft meistens.',
     'err' => [

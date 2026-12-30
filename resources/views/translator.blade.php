@@ -103,12 +103,12 @@
 .pad .keys .btn{height:44px}
 .pad p{flex-basis:100%;font-size:14px;color:var(--muted)}
 .abc{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px;margin-top:22px}
-.abc div{background:var(--surface);border-radius:16px;box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line);padding:12px 8px 10px;text-align:center}
+.abc div{background:var(--surface);border-radius:16px;box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line);padding:12px 2px 10px;text-align:center}
 .abc svg{width:26px;height:39px;display:block;margin:0 auto 8px}
 .abc circle{fill:var(--ink)}
 .abc circle.o{fill:var(--line)}
 .abc b{font-size:18px}
-.abc span{display:block;font-size:12px;color:var(--muted)}
+.abc span{display:block;white-space:nowrap;font-size:11px;color:var(--muted)}
 @media(max-width:760px){.pane textarea,.pane output{min-height:140px}}
 </style>
 @endsection

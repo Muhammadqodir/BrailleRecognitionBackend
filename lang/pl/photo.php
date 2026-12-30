@@ -27,6 +27,10 @@ return [
     'copied' => 'Skopiowano',
     'braille' => 'Brajl',
     'marked' => 'Twoje zdjęcie z każdą literą na jej komórce',
+    'open' => 'Otwórz zdjęcie w powiększeniu',
+    'close' => 'Zamknij',
+    'zoom_in' => 'Powiększ',
+    'zoom_out' => 'Pomniejsz',
     'another' => 'Przetłumacz kolejne zdjęcie',
     'unclear' => 'To zdjęcie było trudne do odczytania, więc niektóre litery mogą być błędne. Nie zostało policzone. Zwykle pomaga ostrzejsze zdjęcie ze światłem z boku.',
     'err' => [

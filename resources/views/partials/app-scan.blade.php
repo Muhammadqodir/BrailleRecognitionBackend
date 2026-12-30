@@ -3,7 +3,8 @@
      keep the numbers the same as there. Cells are [x, y, w, h, text, dots], 0..1 of the photo: text null
      is not part of the text, '' is a sign without a letter of its own. --}}
   const AppScan = canvas => {
-    const g = canvas.getContext('2d'), box = canvas.parentElement;
+    let g = canvas.getContext('2d');
+    const box = canvas.parentElement;
     const BLUE = a => `rgba(0,154,209,${a})`, VEIL = a => `rgba(11,26,36,${a})`, WHITE = a => `rgba(255,255,255,${a})`;
     const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, easeOut = x => 1 - (1 - x) ** 3, back = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
     const RATIO = 1.15, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -169,6 +170,13 @@
           canvas.animate([{ opacity: 0 }, { opacity: 1 }], 250);
         }
         final = braille; size(); marked(braille);
+      },
+      /** The finished photo's marks at any size, for the large view. */
+      paint(ctx, w, h, braille) {
+        const own = [g, W, H];
+        [g, W, H] = [ctx, w, h];
+        marked(braille);
+        [g, W, H] = own;
       },
       stop() { cancelAnimationFrame(frame); clearTimeout(late); end = at = final = null; cells = []; size(); },
     };

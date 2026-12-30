@@ -27,6 +27,10 @@ return [
     'copied' => 'Copied',
     'braille' => 'Braille',
     'marked' => 'Your photo with each letter on its cell',
+    'open' => 'Open the photo in a larger view',
+    'close' => 'Close',
+    'zoom_in' => 'Zoom in',
+    'zoom_out' => 'Zoom out',
     'another' => 'Translate another photo',
     'unclear' => 'This photo was hard to read, so some letters may be wrong. It was not counted. A sharper photo with light from the side usually helps.',
     'err' => [

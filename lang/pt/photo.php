@@ -27,6 +27,10 @@ return [
     'copied' => 'Copiado',
     'braille' => 'Braille',
     'marked' => 'Sua foto com cada letra sobre a sua cela',
+    'open' => 'Ver a foto em tamanho maior',
+    'close' => 'Fechar',
+    'zoom_in' => 'Aumentar zoom',
+    'zoom_out' => 'Diminuir zoom',
     'another' => 'Traduzir outra foto',
     'unclear' => 'Esta foto estava difícil de ler, então algumas letras podem estar erradas. Ela não foi contada. Uma foto mais nítida, com luz lateral, costuma ajudar.',
     'err' => [

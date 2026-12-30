@@ -91,6 +91,23 @@
 .busy .ph:after{content:"";position:absolute;inset:0;border:2px solid #009AD1;border-radius:16px;pointer-events:none}
 .ph img{display:block;width:100%;height:100%}
 .ph canvas{position:absolute;inset:0;width:100%;height:100%}
+#zoom{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:16px;background:none;color:#fff;cursor:zoom-in}
+#zoom span{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(11,26,36,.78);transition:background .15s}
+#zoom:hover span{background:#007AA7}
+.tool #zoom:focus-visible{outline-offset:-3px}
+#zoom svg,.viewer svg{width:22px;height:22px}
+.viewer{position:fixed;inset:0;width:100vw;width:100dvw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#0B1A24;color:#fff}
+.viewer::backdrop{background:#0B1A24}
+.viewer .area{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:zoom-in}
+.viewer .area.in{cursor:grab}.viewer .area.in:active{cursor:grabbing}
+.viewer img{position:absolute;left:0;top:0;max-width:none;pointer-events:none}
+.viewer canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.viewer .ctl{position:absolute;right:max(16px,env(safe-area-inset-right));display:flex;gap:10px}
+.viewer .top{top:max(16px,env(safe-area-inset-top))}
+.viewer .bot{bottom:max(16px,env(safe-area-inset-bottom))}
+.viewer button{width:48px;height:48px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:#fff;color:#0B1B2B;box-shadow:0 4px 16px rgba(0,0,0,.35);cursor:pointer}
+.viewer button:disabled{background:#8A98A3;cursor:default}
+.viewer button:focus-visible{outline:3px solid #6CC5EC;outline-offset:3px}
 .shot figcaption{margin-top:10px;font-size:14px;color:var(--muted);overflow-wrap:anywhere;text-align:center}
 .stage{display:flex;flex-direction:column;align-items:center;margin-top:24px;font-size:15px;text-align:center}
 .stage p{display:flex;align-items:center;gap:10px;min-height:22px}
@@ -128,7 +145,7 @@
 .appbox .qr{text-align:center;font-size:14px;color:var(--muted);max-width:190px}
 .appbox .qr img{background:#fff;padding:12px;border-radius:18px;margin:0 auto 10px;width:170px;height:170px;box-shadow:var(--card-shadow)}
 @media(pointer:coarse){.appbox .qr{display:none}}
-.codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;list-style:none;padding:0;margin-top:22px}
+.codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;list-style:none;padding:0;margin-top:22px}
 .codes li{overflow-wrap:anywhere;min-width:0;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--surface);box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line);font-size:15px;font-weight:500;line-height:1.35}
 .codes svg{width:14px;height:21px;flex:none;fill:var(--brand-ink)}
 .ex{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px;align-items:start}
@@ -187,7 +204,7 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
               <p><span class="mouse">{!! __('photo.drop') !!} · </span><span id="types">{!! __('photo.types') !!}</span></p>
             </div>
             <figure class="shot" id="mark" hidden>
-              <div class="ph"><img id="shot" alt="{{ __('photo.marked') }}"><canvas id="cells" aria-hidden="true"></canvas></div>
+              <div class="ph"><img id="shot" alt="{{ __('photo.marked') }}"><canvas id="cells" aria-hidden="true"></canvas><button type="button" id="zoom" aria-label="{{ __('photo.open') }}" title="{{ __('photo.open') }}" hidden><span><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.8v5.4M7.8 10.5h5.4"/></svg></span></button></div>
               <figcaption id="cap" hidden></figcaption>
               <div class="stage" id="stage" hidden>
                 <p><svg id="spin" class="spin" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="#009AD1" stroke-width="2" stroke-linecap="round" stroke-dasharray="26 12"/></svg><svg id="tickd" viewBox="0 0 24 24" aria-hidden="true" hidden><path fill="#009AD1" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM9.29 16.29 5.7 12.7a.996.996 0 1 1 1.41-1.41L10 14.17l6.88-6.88a.996.996 0 1 1 1.41 1.41l-7.59 7.59a.996.996 0 0 1-1.41 0z"/></svg><span id="stageT" role="status"></span></p>
@@ -227,6 +244,14 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
         </div>
         <p class="sr" id="done" role="status"></p>
       </div>
+      <dialog class="viewer" id="viewer" aria-label="{{ __('photo.marked') }}">
+        <div class="area"><img alt="{{ __('photo.marked') }}"><canvas aria-hidden="true"></canvas></div>
+        <div class="ctl top"><button type="button" data-close aria-label="{{ __('photo.close') }}" title="{{ __('photo.close') }}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+        <div class="ctl bot">
+          <button type="button" data-out aria-label="{{ __('photo.zoom_out') }}" title="{{ __('photo.zoom_out') }}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button type="button" data-in aria-label="{{ __('photo.zoom_in') }}" title="{{ __('photo.zoom_in') }}"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </dialog>
       <template id="limitPanel">@include('partials.photo-limit', ['back' => null])</template>
       @elseif ($on)
         @include('partials.photo-limit', ['back' => $backOn])
@@ -316,7 +341,10 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
 
   @include('partials.dot-cells')
 @include('partials.app-scan')
+@include('partials.photo-viewer')
   const scan = AppScan($('cells')), plural = new Intl.PluralRules(LOCALE);
+  const open = Viewer($('viewer'), (g, w, h) => scan.paint(g, w, h, $('text').hidden));
+  $('zoom').onclick = () => open($('shot').src);
   let count = 0, said = '';
   scan.onstage = (s, progress) => {
     $('bar').style.transform = `scaleX(${progress})`;
@@ -333,6 +361,7 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
     $('up').hidden = s !== 'up';
     $('mark').hidden = s === 'up';
     $('stage').hidden = s !== 'busy';
+    $('zoom').hidden = s !== 'done';
     if (s === 'up') scan.stop();
     $('wait').hidden = s === 'done';
     $('res').hidden = s !== 'done';

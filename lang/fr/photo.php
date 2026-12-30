@@ -27,6 +27,10 @@ return [
     'copied' => 'Copié',
     'braille' => 'Braille',
     'marked' => 'Votre photo avec chaque lettre sur sa cellule',
+    'open' => 'Agrandir la photo',
+    'close' => 'Fermer',
+    'zoom_in' => 'Zoom avant',
+    'zoom_out' => 'Zoom arrière',
     'another' => 'Traduire une autre photo',
     'unclear' => 'Cette photo était difficile à lire : certaines lettres peuvent être fausses. Elle n’a pas été comptée. Une photo plus nette, avec une lumière de côté, aide souvent.',
     'err' => [

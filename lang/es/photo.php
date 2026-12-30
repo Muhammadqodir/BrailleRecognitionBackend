@@ -27,6 +27,10 @@ return [
     'copied' => 'Copiado',
     'braille' => 'Braille',
     'marked' => 'Tu foto con cada letra sobre su celda',
+    'open' => 'Ver la foto en grande',
+    'close' => 'Cerrar',
+    'zoom_in' => 'Acercar',
+    'zoom_out' => 'Alejar',
     'another' => 'Traducir otra foto',
     'unclear' => 'Esta foto era difícil de leer, así que puede haber letras equivocadas. No se ha contado. Suele ayudar una foto más nítida con luz lateral.',
     'err' => [
