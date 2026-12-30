@@ -1,5 +1,9 @@
 {{-- Shared look of the two translator pages: the tool card with its two panes, the app card and the text below. --}}
 <style>
+/* One gap between all sections: each ends with it and starts with nothing. The landing page's section padding. */
+:root{--gap:110px}
+@media(max-width:600px){:root{--gap:76px}}
+.page-body,.info .block,.tips-sec{padding-bottom:var(--gap)}
 /* Every block is as wide as the landing page's: the whole .wrap. */
 .page-body .card.tool,.page-body .card.scan{max-width:none}
 .tool{padding:22px}
@@ -23,15 +27,17 @@
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pane .acts{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}
 .chipbtn{height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line)}
-.status{min-height:22px;margin-top:10px;font-size:14px;color:var(--muted)}
+/* The status line sits in the card's bottom padding, so an empty one leaves no hole. */
+.status{min-height:22px;margin:6px 0 -28px;font-size:14px;color:var(--muted)}
 .page-body .card.scan{margin-top:32px}
 .scan{margin-top:28px;padding:28px 30px;display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .scan h2{font-size:24px;margin-bottom:6px}
 .scan p{color:var(--muted);max-width:560px}
 .scan .photo-link{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--brand-ink)}
 .faq2 .a a{color:var(--brand-ink);text-decoration:underline}
-.info{padding:30px 0 100px}
-.info .block{margin-bottom:70px}
+.info{padding:0}
+.tips-sec{padding-top:0}
+.faq2 details:last-child,.info .doc p:last-child{margin-bottom:0!important}
 .info h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:22px}
 .info .doc p{margin-bottom:14px}
 .steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
@@ -51,6 +57,7 @@
 .store svg{width:23px;height:23px;fill:currentColor;flex:none}
 .store small{display:block;font-size:10px;opacity:.8;line-height:1.1}
 .store b{display:block;font-size:17px;font-weight:600;line-height:1.15}
+.status:has(+.pad.on){margin-bottom:0}
 @media(max-width:900px){.steps3{grid-template-columns:1fr;gap:14px}.steps3 .card{padding:22px 24px 22px 70px}.steps3 .card:before{left:22px;top:22px}}
 @media(max-width:760px){
   .tool{padding:14px}

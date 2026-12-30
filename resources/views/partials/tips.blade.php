@@ -1,5 +1,5 @@
 {{-- The three photo tips, on the home page and the photo translator. Their styles: partials/tips-style. --}}
-<section>
+<section class="tips-sec">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <linearGradient id="tBeam" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#FFD66B" stop-opacity=".45"/><stop offset="1" stop-color="#FFD66B" stop-opacity="0"/></linearGradient>
     <radialGradient id="tGlow"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#FFE08A" stop-opacity="0"/></radialGradient>

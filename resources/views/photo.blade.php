@@ -178,7 +178,7 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
   </div>
 </section>
 
-<section class="page-body" style="padding-bottom:40px">
+<section class="page-body">
   <div class="wrap">
     <div class="card tool" id="tool">
       @if ($on && $left > 0)

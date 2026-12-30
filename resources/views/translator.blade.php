@@ -121,7 +121,7 @@
   </div>
 </section>
 
-<section class="page-body" style="padding-bottom:40px">
+<section class="page-body">
   <div class="wrap">
     <div class="card tool" id="tool" data-start="{{ $start }}">
       <div class="bar">
