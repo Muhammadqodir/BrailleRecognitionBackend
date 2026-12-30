@@ -306,7 +306,7 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
   </div>
 </section>
 
-@include('partials.tips')
+@include('partials.tips', ['plainHeading' => true])
 
 <section class="info">
   <div class="wrap">

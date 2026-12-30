@@ -37,8 +37,9 @@
 .faq2 .a a{color:var(--brand-ink);text-decoration:underline}
 .info{padding:0}
 .tips-sec{padding-top:0}
+.tips-sec .tips{margin-top:0}
 .faq2 details:last-child,.info .doc p:last-child{margin-bottom:0!important}
-.info h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:22px}
+.info h2,.tips-sec h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:22px}
 .info .doc p{margin-bottom:14px}
 .steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
 .steps3 .card{padding:76px 26px 26px;position:relative}
