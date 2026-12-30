@@ -90,6 +90,59 @@ class PhotoTranslatorTest extends TestCase
         return $this->send($this->token($visitor), [], $ip);
     }
 
+    private function again(mixed $again, mixed $lang): TestResponse
+    {
+        return $this->withCookies(['photo_visitor' => (string) $this->visitor])->post('/photo-translator/again', compact('again', 'lang'), ['Accept' => 'application/json']);
+    }
+
+    public function test_a_reading_is_read_again_in_another_language_without_a_new_scan(): void
+    {
+        config(['web_scan.per_visitor' => 1]); // it works after the last reading too
+        $again = $this->read()->assertOk()->json('again');
+        $scan = Translation::sole();
+        $before = json_decode($scan->result_json, true);
+        $counted = DB::table('web_scans')->get()->toJson();
+        $this->service = ['ok' => true, 'lang' => 'RU', 'text' => 'хелло', 'braille' => '⠓⠑⠇⠇⠕', 'chars' => ['х', null], 'model' => 'h8'];
+
+        $this->again($again, 'RU')->assertOk()->assertExactJson(
+            ['ok' => true, 'text' => 'хелло', 'braille' => '⠓⠑⠇⠇⠕', 'letters' => ['х', null], 'code' => 'RU', 'lang' => 'ru']);
+        // Only where the cells are and their dots go to the reader.
+        Http::assertSent(fn ($q) => $q->url() === 'http://127.0.0.1:9999/text?lang=RU' && $q->hasHeader('X-Ocr-Secret', 'service-secret')
+            && $q->data() == ['cells' => [[7.4, 8, 9.2, 9.6, 19]], 'width' => 60, 'height' => 40]);
+
+        $scan->refresh();
+        $this->assertSame(['RU', 'хелло'], [$scan->lang, $scan->result]);
+        $this->assertEquals(['lang_source' => 'picked'] + $before, json_decode($scan->result_json, true));
+        $this->assertSame(1, Translation::count());
+        $this->assertSame($counted, DB::table('web_scans')->get()->toJson());
+    }
+
+    public function test_only_the_visitors_own_reading_is_read_again_and_not_for_long(): void
+    {
+        $upload = $this->token();
+        $again = $this->send($upload)->assertOk()->json('again');
+        $mine = $this->visitor;
+        foreach (['auto', 'XX', '', null, ['RU']] as $lang) {
+            $this->again($again, $lang)->assertStatus(422);
+        }
+        foreach (['', 'x', null, ['x'], $upload] as $token) {
+            $this->again($token, 'RU')->assertStatus(419)->assertJson(['reason' => 'expired']);
+        }
+        $this->send($again)->assertStatus(419); // and it does not pay for an upload
+        $this->token();
+        $this->again($again, 'RU')->assertStatus(419);
+
+        $this->visitor = $mine;
+        $this->service = fn () => Http::response(['ok' => false, 'reason' => 'error'], 500);
+        $this->again($again, 'RU')->assertStatus(502)->assertExactJson(['ok' => false, 'reason' => 'error']);
+        $this->assertSame('EN2', Translation::sole()->lang);
+        $this->travel(7)->hours();
+        $this->again($again, 'RU')->assertStatus(419);
+        $this->travelBack();
+        Translation::sole()->delete();
+        $this->again($again, 'RU')->assertStatus(419);
+    }
+
     public function test_page_in_every_language_with_its_own_words_and_links(): void
     {
         $titles = [];
@@ -124,9 +177,11 @@ class PhotoTranslatorTest extends TestCase
     public function test_a_photo_is_read_and_only_the_allowed_fields_come_back(): void
     {
         $r = $this->read()->assertOk()->assertHeaderMissing('Access-Control-Allow-Origin');
+        $this->assertIsString($r->json('again')); // sealed: it opens nothing but this visitor's own reading
+        $this->assertStringNotContainsString('"r"', base64_decode($r->json('again')));
         $this->assertSame(
             ['ok' => true, 'text' => 'hello', 'braille' => '⠓⠑⠇⠇⠕', 'boxes' => [[0.123, 0.2, 0.03, 0.04, 'h', 19], [0.2, 0.2, 0.03, 0.04, null, 5]], 'turn' => 1, 'code' => 'EN2', 'lang' => 'en', 'unclear' => false, 'left' => 3],
-            $r->json());
+            array_diff_key($r->json(), ['again' => 1]));
         Http::assertSent(fn ($q) => str_starts_with($q->url(), 'http://127.0.0.1:9999/read?lang=auto&fallback=EN2') && $q->hasHeader('X-Ocr-Secret', 'service-secret'));
 
         $row = (array) DB::table('web_scans')->first();
@@ -182,7 +237,7 @@ class PhotoTranslatorTest extends TestCase
 
         \Schema::drop('label_pages');
         \Schema::drop('translations');
-        $this->read()->assertOk()->assertJson(['text' => 'hello']);
+        $this->read()->assertOk()->assertJson(['text' => 'hello', 'again' => null]);
         $this->assertCount(1, Storage::disk('public')->allFiles('scans'));
     }
 
@@ -329,12 +384,13 @@ class PhotoTranslatorTest extends TestCase
             $this->get(Site::path('photo', 'en'))->assertOk()->assertSee(__('photo.err.off'))->assertSee(__('photo.how_h2'));
             $this->post('/photo-translator/token')->assertStatus(503);
             $this->send('x')->assertStatus(503)->assertJson(['reason' => 'off']);
+            $this->again('x', 'DE')->assertStatus(503)->assertJson(['reason' => 'off']);
         }
     }
 
     public function test_uploads_need_the_csrf_token(): void
     {
-        foreach (['photo.token', 'photo.read'] as $name) {
+        foreach (['photo.token', 'photo.read', 'photo.again'] as $name) {
             $this->assertContains('web', \Route::getRoutes()->getByName($name)->gatherMiddleware());
         }
         $this->assertStringNotContainsString('photo-translator', file_get_contents(base_path('bootstrap/app.php')));

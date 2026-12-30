@@ -74,6 +74,7 @@ Route::post('/contact', [ContactController::class, 'send'])->name('contact.send'
 // The photo translator page's own calls (CSRF-protected like every form here).
 Route::post('/photo-translator/token', [PhotoTranslatorController::class, 'token'])->middleware('throttle:photo-token')->name('photo.token');
 Route::post('/photo-translator/read', [PhotoTranslatorController::class, 'read'])->name('photo.read');
+Route::post('/photo-translator/again', [PhotoTranslatorController::class, 'again'])->middleware('throttle:photo-again')->name('photo.again');
 
 /*
 | The admin dashboard. Its path segment comes from config('braille.admin_path')

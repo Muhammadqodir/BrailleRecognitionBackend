@@ -20,7 +20,7 @@ use Illuminate\View\View;
 use Throwable;
 
 /**
- * The website's photo translator: the page, and the two calls it makes. The
+ * The website's photo translator: the page, and the calls it makes. The
  * photo goes from PHP's upload temp file (gone when the request ends) to the
  * recognition service on this machine. A photo that could be read is kept with
  * its reading (Translation::keepWebReading), for the dashboard and training, as
@@ -35,6 +35,9 @@ class PhotoTranslatorController extends Controller
     private const COOKIE = 'photo_visitor';
 
     private const TOKEN_MINUTES = 5;
+
+    /** How long a finished reading can be read again in another language. */
+    private const AGAIN_HOURS = 6;
 
     /** Codes the reader knows, with the language to announce the text in. */
     public const LANGS = [
@@ -138,7 +141,7 @@ class PhotoTranslatorController extends Controller
         // Where each cell is on the photo turned as below, what it reads as (null: not part of the text), and its dots.
         $boxes = array_map(fn ($b) => [round((float) $b[0], 3), round((float) $b[1], 3), round((float) $b[2], 3), round((float) $b[3], 3), $b[4] === null ? null : (string) $b[4], (int) ($b[5] ?? 0) & 63], $r['boxes'] ?? []);
         WebScans::finish($place, $unclear ? 'unclear' : 'ok', null, $r['lang'], count($boxes));
-        $this->keep($r);
+        $kept = $this->keep($r);
         $left = WebScans::left($visitor);
         if (! $unclear && WebScans::usedUp($visitor)) {
             WebScans::count('limit');
@@ -154,7 +157,57 @@ class PhotoTranslatorController extends Controller
             'lang' => self::LANGS[$r['lang']],
             'unclear' => $unclear,
             'left' => $left,
+            // For this visitor to read the same cells in another language; null when there is nothing kept to read.
+            'again' => $kept === null ? null : Crypt::encryptString(json_encode(['r' => $kept->id, 'v' => $visitor, 'e' => now()->addHours(self::AGAIN_HOURS)->timestamp])),
         ] + ($left === 0 ? ['back' => $this->day($visitor, $locale)] : []))->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * The visitor's own reading again, in the language they picked: the cells
+     * kept with it are read, so there is no photo, no check and no count. The
+     * kept reading takes the new language and text, as in the app.
+     */
+    public function again(Request $request): JsonResponse
+    {
+        if (! WebScans::on()) {
+            return $this->no('off', 503);
+        }
+        $lang = $request->input('lang');
+        if (! is_string($lang) || ! isset(self::LANGS[$lang])) {
+            return $this->no('error', 422);
+        }
+        $t = $this->open($request->input('again'), $this->visitor($request));
+        $scan = isset($t['r']) ? Translation::whereNull('user_id')->find($t['r']) : null;
+        $meta = $scan ? json_decode((string) $scan->result_json, true) : null;
+        if (! is_array($meta['cells'] ?? null)) {
+            return $this->no('expired', 419);
+        }
+
+        try {
+            $r = Http::timeout(25)->connectTimeout(3)->withHeaders(['X-Ocr-Secret' => config('web_scan.service_secret')])
+                ->post(rtrim(config('web_scan.service_url'), '/').'/text?lang='.$lang, [
+                    'cells' => array_map(fn ($c) => array_slice($c, 0, 5), $meta['cells']), 'width' => $meta['width'], 'height' => $meta['height'],
+                ])->json();
+        } catch (Throwable $e) {
+            $r = null;
+            Log::error('Photo translator: the recognition service did not answer', ['type' => $e::class]);
+        }
+        if (($r['ok'] ?? false) !== true) {
+            return $this->no('error', 502);
+        }
+
+        $scan->update(['lang' => $lang, 'result' => (string) $r['text'], 'result_braille' => (string) $r['braille'],
+            'result_json' => json_encode(['lang_source' => 'picked'] + $meta)]);
+
+        return response()->json([
+            'ok' => true,
+            'text' => (string) $r['text'],
+            'braille' => (string) $r['braille'],
+            // What each cell reads as now, in the order of the reading's boxes.
+            'letters' => array_map(fn ($c) => $c === null ? null : (string) $c, $r['chars']),
+            'code' => $lang,
+            'lang' => self::LANGS[$lang],
+        ])->header('Cache-Control', 'no-store');
     }
 
     /**
@@ -162,17 +215,19 @@ class PhotoTranslatorController extends Controller
      *
      * @param  array<string, mixed>  $r
      */
-    private function keep(array $r): void
+    private function keep(array $r): ?Translation
     {
         $jpeg = base64_decode((string) ($r['keep']['photo'] ?? ''), true);
         if (! $jpeg || ! is_array($r['keep']['scan'] ?? null)) {
-            return;
+            return null;
         }
         try {
-            Translation::keepWebReading($jpeg, $r['keep']['scan'], $r['lang'], (string) $r['text'], (string) $r['braille']);
+            return Translation::keepWebReading($jpeg, $r['keep']['scan'], $r['lang'], (string) $r['text'], (string) $r['braille']);
         } catch (Throwable $e) {
             // The type only: a database error's message would carry the text.
             Log::error('Photo translator: a reading could not be kept', ['type' => $e::class]);
+
+            return null;
         }
     }
 
@@ -192,14 +247,21 @@ class PhotoTranslatorController extends Controller
     /** The visitor a token was made for, when it is theirs, in time and not used before. */
     private function spend(mixed $token, ?string $visitor): ?string
     {
+        $t = $this->open($token, $visitor);
+
+        return isset($t['n']) && Cache::add('web-scan-token:'.$t['n'], 1, (self::TOKEN_MINUTES + 1) * 60) ? $visitor : null;
+    }
+
+    /** @return array<string, mixed>|null what one of our tokens says, when it is this visitor's and in time */
+    private function open(mixed $token, ?string $visitor): ?array
+    {
         try {
-            $t = json_decode(Crypt::decryptString((string) $token), true);
+            $t = json_decode(Crypt::decryptString(is_string($token) ? $token : ''), true);
         } catch (Throwable) {
             return null;
         }
 
-        return $visitor !== null && hash_equals((string) ($t['v'] ?? ''), $visitor) && ($t['e'] ?? 0) >= now()->timestamp
-            && Cache::add('web-scan-token:'.$t['n'], 1, (self::TOKEN_MINUTES + 1) * 60) ? $visitor : null;
+        return $visitor !== null && hash_equals((string) ($t['v'] ?? ''), $visitor) && ($t['e'] ?? 0) >= now()->timestamp ? $t : null;
     }
 
     private function human(Request $request): bool

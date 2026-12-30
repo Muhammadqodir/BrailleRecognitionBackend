@@ -162,8 +162,8 @@
       }),
       skip: finish,
       /** The finished photo, as letters or as braille; the two fade into each other. */
-      marks(braille) {
-        const old = final !== null && final !== braille && !still && canvas.width ? canvas.cloneNode() : null;
+      marks(braille, changed = false) {
+        const old = final !== null && (changed || final !== braille) && !still && canvas.width ? canvas.cloneNode() : null;
         if (old) {
           old.removeAttribute('id'); old.getContext('2d').drawImage(canvas, 0, 0); canvas.after(old);
           old.animate([{ opacity: 1 }, { opacity: 0 }], 250).onfinish = () => old.remove();
@@ -171,6 +171,8 @@
         }
         final = braille; size(); marked(braille);
       },
+      /** The same cells read in another language: what each one says now. */
+      letters(now) { cells = cells.map((c, i) => [...c.slice(0, 4), now[i], c[5]]); api.marks(final, true); },
       /** The finished photo's marks at any size, for the large view. */
       paint(ctx, w, h, braille) {
         const own = [g, W, H];

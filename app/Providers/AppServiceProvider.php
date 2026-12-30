@@ -56,5 +56,7 @@ class AppServiceProvider extends ServiceProvider
         // behind Cloudflare, whose addresses many visitors share.
         RateLimiter::for('photo-token', fn (Request $request) => Limit::perMinute(30)
             ->by(VisitorIp::hash($request)));
+        RateLimiter::for('photo-again', fn (Request $request) => Limit::perMinute(60)
+            ->by(VisitorIp::hash($request)));
     }
 }

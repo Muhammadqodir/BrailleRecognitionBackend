@@ -128,7 +128,12 @@
 .wait .alert{margin:0;text-align:left}
 .res{flex:1;display:flex;flex-direction:column;padding:0 18px 16px}
 .how{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-top:8px}
-.how .meta{flex:1 1 120px;font-size:14px;color:var(--muted)}
+.how .meta{flex:1 1 230px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0;font-size:14px;color:var(--muted)}
+.how .meta label{flex:none}
+.how select{flex:1 1 190px;min-width:0;max-width:320px;height:44px;padding:0 38px 0 14px;appearance:none;-webkit-appearance:none;border:1px solid var(--line);border-radius:14px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355687A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/16px;color:var(--ink);font:inherit;font-size:15px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
+.how select:disabled{opacity:1;background-image:none;padding-right:14px;cursor:default}
+#text,#brl{transition:opacity .15s}
+.rereading #text,.rereading #brl{opacity:.45}
 .res .alert{margin:14px 0 0;font-size:15px;background:var(--warn-bg);color:var(--warn-ink)}
 .txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px;line-height:1.6;padding:14px 0 18px}
 .dots-view{padding:16px 0 4px}
@@ -162,6 +167,7 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
   .up{padding:10px 16px 20px}.up .ico{width:56px;height:56px;border-radius:18px;margin-bottom:14px}.up .ico svg{width:28px;height:28px}
   .picks,.picks span,.picks .btn{width:100%}
   .res .acts .chipbtn{flex:1 1 auto}
+  .how .meta{flex:1 1 100%}.how select{max-width:none}
   .page-body .appbox{padding:10px 8px}
   .codes{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.codes li{padding:12px;font-size:14px}
   .ex{grid-template-columns:1fr}
@@ -226,12 +232,14 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
             </div>
             <div class="res" id="res" hidden>
               <div class="how">
-                <p class="meta" id="readAs"></p>
+                <div class="meta"><label for="readAs">{{ trim(str_replace(':code', '', __('photo.read_as'))) }}</label>
+                  <select id="readAs">@foreach (__('photo.langs') as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div>
                 <div class="seg" id="view" role="group" aria-labelledby="resH">
                   <button type="button" id="asText" aria-pressed="true">{!! __('translator.text') !!}</button>
                   <button type="button" id="asBrl" aria-pressed="false">{!! __('photo.braille') !!}</button>
                 </div>
               </div>
+              <div id="againErr" role="alert"></div>
               <div class="alert" id="unclear" hidden>{!! __('photo.unclear') !!}</div>
               <div class="txt" id="text" dir="auto"></div>
               <div class="dots-view" id="brl" hidden></div>
@@ -337,7 +345,7 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
   const CSRF = {!! json_encode(csrf_token()) !!}, KEY = {!! json_encode(config('web_scan.turnstile_site_key')) !!}, LOCALE = {!! json_encode($loc) !!};
   const MAX = {{ config('web_scan.max_mb') }} * 1048576;
   const $ = id => document.getElementById(id);
-  let busy = false, shot = null, last = '', braille = '';
+  let busy = false, shot = null, last = '', braille = '', again = null, code = '', want = null, asking = false;
 
   @include('partials.dot-cells')
 @include('partials.app-scan')
@@ -365,6 +373,10 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
     if (s === 'up') scan.stop();
     $('wait').hidden = s === 'done';
     $('res').hidden = s !== 'done';
+    // The menu above is for the next photo; a finished one has its own, by the text.
+    $('codeBox').hidden = s === 'done';
+    $('againErr').replaceChildren();
+    again = want = null; $('res').classList.remove('rereading');
     $('moreResult').hidden = $('moreLast').hidden = true;
     $('error').replaceChildren();
     $('cell').style.display = '';
@@ -449,20 +461,56 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
   function show(r) {
     const left = L.left.replace(':n', r.left), done = r.left === 0;
     stage('done');
-    last = r.text.trim(); braille = r.braille.trimEnd();
-    $('text').textContent = last; $('text').lang = r.lang;
-    $('brl').innerHTML = braille.split('\n').map(l => `<div>${drawCells(l.replace(/⠀/g, ' '))}</div>`).join('') + `<span class="sr">${esc(braille)}</span>`;
+    write(r);
     view(false);
-    $('readAs').textContent = L.readAs.replace(':code', L.langs[r.code] || '');
+    again = r.again; $('readAs').disabled = !again;
     $('unclear').hidden = !r.unclear;
     $('left').textContent = left;
-    $('again').hidden = $('codeBox').hidden = $('moreResult').hidden = done;
+    $('again').hidden = $('moreResult').hidden = done;
     $('moreLast').hidden = !done;
     document.querySelectorAll('#moreLast [data-back]').forEach(e => e.textContent = r.back || '');
     $('done').textContent = L.ready + ' ' + left;
     $('resH').focus({ preventScroll: true });
     // Side by side the whole tool fits; stacked, go straight to the text.
     (matchMedia('(max-width:760px)').matches ? $('outPane') : $('tool')).scrollIntoView({ block: 'start' });
+  }
+  function write(r) {
+    last = r.text.trim(); braille = r.braille.trimEnd(); code = r.code;
+    $('text').textContent = last; $('text').lang = r.lang;
+    $('brl').innerHTML = braille.split('\n').map(l => `<div>${drawCells(l.replace(/⠀/g, ' '))}</div>`).join('') + `<span class="sr">${esc(braille)}</span>`;
+    $('readAs').value = r.code;
+  }
+  // The same cells in the language picked: no new scan, and not counted. One request at a time, so the last pick is the one kept.
+  async function reread() {
+    want = $('readAs').value;
+    if (asking) return;
+    asking = true;
+    while (want) {
+      const f = new FormData(), of = again, lang = want;
+      want = null;
+      f.append('again', of); f.append('lang', lang);
+      $('againErr').replaceChildren(); $('done').textContent = '';
+      $('res').classList.add('rereading');
+      let r = null, why = '';
+      try {
+        r = await send('/photo-translator/again', f);
+        await document.fonts.load('400 12px Poppins', r.text || 'a').catch(() => {});
+      } catch (e) { why = e.message; r = null; }
+      if (want || of !== again) continue; // another language, or another photo, since
+      $('res').classList.remove('rereading');
+      if (r) {
+        write(r);
+        scan.letters(r.letters);
+        $('done').textContent = L.readAs.replace(':code', L.langs[r.code]);
+      } else {
+        $('readAs').value = code;
+        const p = document.createElement('div');
+        p.className = 'alert alert-error';
+        p.textContent = L.err[why] || L.err.error;
+        $('againErr').replaceChildren(p);
+      }
+    }
+    asking = false;
   }
   function view(asBraille) {
     $('asText').setAttribute('aria-pressed', String(!asBraille));
@@ -511,6 +559,7 @@ input:focus-visible+.btn,.tool button:focus-visible,.tool select:focus-visible,.
   $('file').onchange = e => go(e.target.files[0]);
   $('cam').onchange = e => go(e.target.files[0]);
   $('again').onclick = () => { stage('up'); $('file').focus(); $('tool').scrollIntoView({ block: 'start' }); };
+  $('readAs').onchange = reread;
   $('asText').onclick = () => view(false);
   $('asBrl').onclick = () => view(true);
   $('copy').onclick = async () => {
