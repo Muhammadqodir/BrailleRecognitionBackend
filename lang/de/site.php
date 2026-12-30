@@ -10,6 +10,7 @@ return [
     'nav_languages' => 'Sprachen',
     'nav_faq' => 'FAQ',
     'nav_translator' => 'Braille-Übersetzer',
+    'nav_photo' => 'Blindenschrift-Foto übersetzen',
     'nav_contact' => 'Kontakt',
     'get_app' => 'App laden',
     'donate' => 'Spenden',

@@ -9,7 +9,7 @@
     <img class="icon" src="/landing/icon.png" alt="">
     <h1>Privacy Policy</h1>
     <p class="lead">Your privacy is important to us. This policy explains how we collect, use, and protect your information when you use BrailleRecognition.</p>
-    <span class="chip">This policy is effective as of October 26, 2026</span>
+    <span class="chip">This policy is effective as of December 30, 2026</span>
   </div>
 </section>
 
@@ -34,6 +34,18 @@
         photo, the recognised braille and the translated text are then saved to your account on our
         server, so they appear in your history. Photos of scans that could not be read may also be saved,
         to find out why.
+    </li>
+    <li>
+        <strong>Photos you translate on this website.</strong> On the photo translator page, your photo is sent to our
+        server, read there and deleted right after, even if the reading fails. We do not save the photo or
+        its text, and we do not use them to train our models. For the limits and our statistics we keep a
+        record of each try: the time, the page language, the braille language, the number of braille cells,
+        whether it worked, a random visitor number and a scrambled form of your IP address that does not
+        show the address itself.
+    </li>
+    <li>
+        <strong>A cookie for the photo translator.</strong> When you upload a photo on this website, a cookie with a
+        random number is set, only to count your translations. It lasts up to 400 days.
     </li>
     <li>
         <strong>App usage.</strong> Events such as opening the app, starting a scan, how long it took and
@@ -82,6 +94,9 @@
         to manage subscriptions;</li>
     <li><a href="https://www.kaggle.com/privacy" target="_blank" rel="noopener noreferrer">Kaggle (Google)</a>,
         for model training as described above;</li>
+    <li><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare</a>,
+        which protects this website and, when you upload a photo, checks that you are a person
+        (Cloudflare Turnstile). It receives your IP address and technical details of your browser;</li>
     <li>the companies that host our servers.</li>
 </ul>
 <p>We may also disclose information if the law requires it.</p>
@@ -90,6 +105,8 @@
 <p>
     We keep your account, photos and history until you delete them or your account. Usage events are kept
     for analysis and are no longer linked to you once your account is deleted.
+    Records of website photo translations are deleted after about 90 days. Daily totals, which are not
+    about any person, are kept.
 </p>
 
 <h2>Your choices</h2>

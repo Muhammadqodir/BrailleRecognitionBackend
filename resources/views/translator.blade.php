@@ -80,7 +80,7 @@
                 '@type' => 'Question',
                 'name' => $plain($qa[0]),
                 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $plain($qa[1])],
-            ], __('translator.faq')),
+            ], __('translator.faq', ['photo' => Site::path('photo', $loc)])),
         ],
     ],
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
@@ -127,6 +127,8 @@
 .scan{max-width:1040px;margin:28px auto 0;padding:28px 30px;display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .scan h2{font-size:24px;margin-bottom:6px}
 .scan p{color:var(--muted);max-width:560px}
+.scan .photo-link{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--brand-ink)}
+.faq2 .a a{color:var(--brand-ink);text-decoration:underline}
 .info{padding:30px 0 100px}
 .info .block{max-width:820px;margin:0 auto 70px}
 .info h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:22px}
@@ -221,6 +223,7 @@
       <div>
         <h2>{!! __('translator.scan_h2') !!}</h2>
         <p>{!! __('translator.scan_p') !!}</p>
+        <a class="photo-link" href="{{ Site::path('photo', $loc) }}">{!! __('translator.scan_a') !!} <span aria-hidden="true">→</span></a>
       </div>
       <div class="stores">
         <a class="store" href="https://apps.apple.com/app/id1669110413" target="_blank"><svg viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg><span><small>{!! __('site.appstore_small') !!}</small><b>{!! __('site.appstore') !!}</b></span></a>
@@ -265,7 +268,7 @@
 
     <div class="block faq2">
       <h2>{!! __('translator.faq_h2') !!}</h2>
-      @foreach (__('translator.faq') as [$q, $a])
+      @foreach (__('translator.faq', ['photo' => Site::path('photo', $loc)]) as [$q, $a])
         <details><summary>{!! $q !!}</summary><div class="a">{!! $a !!}</div></details>
       @endforeach
     </div>

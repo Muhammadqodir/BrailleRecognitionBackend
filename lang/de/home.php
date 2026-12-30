@@ -49,6 +49,7 @@ return [
     'langs_lead' => 'Oder gar keiner: Die automatische Erkennung wählt für jede Seite den richtigen.',
     'langs' => ['Englisch <small>Grade 1</small>', 'Englisch <small>Grade 2</small>', 'Spanisch', 'Französisch', 'Portugiesisch', 'Deutsch', 'Italienisch', 'Niederländisch', 'Polnisch', 'Lettisch', 'Griechisch', 'Russisch', 'Usbekisch <small>kyrillisch</small>', 'Usbekisch <small>lateinisch</small>', 'Arabisch', 'Indonesisch'],
     'translator_link' => 'Lieber tippen als scannen? Probiere den kostenlosen Online-Braille-Übersetzer',
+    'photo_link' => 'Braille-Foto online übersetzen',
     'who_eyebrow' => 'Für wen',
     'who_h2' => 'Für alle, die einen Menschen<br>begleiten, der Braille liest.',
     'who1' => 'Lehrkräfte',

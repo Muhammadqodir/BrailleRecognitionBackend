@@ -41,7 +41,8 @@ return [
         'ar' => 'Arabo',
     ],
     'scan_h2' => 'Hai il braille su carta?',
-    'scan_p' => 'Fotografalo invece di digitarlo. L’app Traduttore Braille e Scanner legge l’intera pagina e mostra ogni lettera sulla sua cella.',
+    'scan_p' => 'Carica una foto e leggila come testo, o scansiona documenti interi con l’app Traduttore Braille e Scanner.',
+    'scan_a' => 'Traduci una foto',
     'how_h2' => 'Come usare il traduttore braille',
     'how' => [
         ['Scegli il codice braille', 'Scegli la lingua e il grado. In inglese, il grado 2 usa le contrazioni della maggior parte dei libri; il grado 1 scrive ogni lettera.'],
@@ -57,7 +58,7 @@ return [
     'faq' => [
         ['Il traduttore braille è gratis?', 'Sì. È gratuito, non richiede registrazione e funziona nel browser.'],
         ['Quali lingue traduce?', 'Inglese grado 1 e grado 2 (UEB), spagnolo, francese, portoghese, tedesco, italiano, olandese, polacco, lettone, greco, russo e arabo. Usa liblouis, la libreria braille open source usata dagli screen reader e dai software braille.'],
-        ['Posso tradurre una foto di braille?', 'Non in questa pagina. Per leggere il braille su carta, usa l’app Traduttore Braille e Scanner per iPhone e Android: scatta una foto e ti mostra il testo, con ogni lettera sulla sua cella.'],
+        ['Posso tradurre una foto di braille?', 'Sì, nella pagina del <a href=":photo">traduttore braille da foto</a>: carica un’immagine e leggila come testo. Per molte pagine usa l’app Traduttore Braille e Scanner per iPhone e Android.'],
         ['Come scrivo il braille?', 'Passa a Braille → Testo. Tocca i sei punti di una cella e premi Aggiungi, oppure su una tastiera premi insieme F, D, S, J, K e L per i punti da 1 a 6 e rilascia. Spazio aggiunge una cella vuota.'],
         ['Che differenza c’è tra grado 1 e grado 2?', 'Il grado 1 scrive ogni lettera. Il grado 2 usa contrazioni per parole e gruppi di lettere frequenti, per risparmiare spazio. La maggior parte dei libri in braille inglese usa il grado 2.'],
     ],

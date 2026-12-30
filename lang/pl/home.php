@@ -49,6 +49,7 @@ return [
     'langs_lead' => 'Albo żadne: automatyczne wykrywanie wybiera właściwy kod dla każdej strony.',
     'langs' => ['Angielski <small>stopień 1</small>', 'Angielski <small>stopień 2</small>', 'Hiszpański', 'Francuski', 'Portugalski', 'Niemiecki', 'Włoski', 'Niderlandzki', 'Polski', 'Łotewski', 'Grecki', 'Rosyjski', 'Uzbecki <small>cyrylica</small>', 'Uzbecki <small>łacinka</small>', 'Arabski', 'Indonezyjski'],
     'translator_link' => 'Wolisz pisać niż skanować? Wypróbuj darmowy tłumacz brajla online',
+    'photo_link' => 'Przetłumacz zdjęcie brajla online',
     'who_eyebrow' => 'Dla kogo',
     'who_h2' => 'Dla wszystkich, którzy wspierają<br>osobę czytającą brajlem.',
     'who1' => 'Nauczyciele',

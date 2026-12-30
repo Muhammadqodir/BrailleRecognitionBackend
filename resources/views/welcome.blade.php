@@ -168,7 +168,7 @@
 .chip{padding:11px 18px;border-radius:999px;background:var(--surface);box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line);font-weight:500;font-size:15.5px}
 .chip small{color:var(--muted);font-weight:500;margin-left:4px}
 .chip.auto{background:var(--grad);color:#fff;font-weight:600;box-shadow:var(--btn-shadow)}
-.tlink{margin-top:34px;font-size:16px}.tlink a{color:var(--brand-ink);font-weight:600}.tlink a:hover{text-decoration:underline;text-underline-offset:3px}
+.tlink{margin-top:34px;font-size:16px}.tlink a{color:var(--brand-ink);font-weight:600}.tlink.photo{margin-top:22px}.tlink.photo a{display:inline-flex;align-items:center;gap:8px;min-height:44px}.tlink a:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* who */
 .who{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:50px}
@@ -252,6 +252,7 @@
       <a class="store" href="https://apps.apple.com/app/id1669110413" target="_blank"><svg viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg><span><small>{!! __('site.appstore_small') !!}</small><b>{!! __('site.appstore') !!}</b></span></a>
       <a class="store" href="https://play.google.com/store/apps/details?id=uz.mq.braillerecognition" target="_blank"><svg viewBox="0 0 24 24"><path d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1zm11.6 11.6 2.5 2.5-11.3 6.4 8.8-8.9zm3.9-3.9 3 1.7c.8.5.8 1.6 0 2.1l-3 1.7-2.7-2.7 2.7-2.8zM6.4 1.7l11.3 6.4-2.5 2.5-8.8-8.9z"/></svg><span><small>{!! __('site.play_small') !!}</small><b>{!! __('site.play') !!}</b></span></a>
     </div>
+    <p class="tlink photo"><a href="{{ \App\Support\Site::path('photo', app()->getLocale()) }}">{!! __('home.photo_link') !!} <span aria-hidden="true">→</span></a></p>
     <div class="trust"><span>{!! __('home.trust_installs') !!}</span><span>{!! __('home.trust_codes') !!}</span><span>{!! __('home.trust_platforms') !!}</span></div>
     <div class="stage">
       <div class="float f1"><i>⠿</i><span>{!! __('home.float1') !!}<small>{!! __('home.float1_small') !!}</small></span></div>

@@ -41,7 +41,8 @@ return [
         'ar' => 'Arabski',
     ],
     'scan_h2' => 'Masz brajl na papierze?',
-    'scan_p' => 'Zrób zdjęcie zamiast przepisywać. Aplikacja Tłumacz i skaner Braille’a czyta całą stronę i pokazuje każdą literę na jej komórce.',
+    'scan_p' => 'Prześlij zdjęcie i odczytaj je jako tekst albo skanuj całe dokumenty w aplikacji Tłumacz i skaner Braille’a.',
+    'scan_a' => 'Przetłumacz zdjęcie',
     'how_h2' => 'Jak korzystać z tłumacza brajla',
     'how' => [
         ['Wybierz kod brajla', 'Wybierz język i stopień. W angielskim stopień 2 używa skrótów z większości książek, a stopień 1 zapisuje każdą literę.'],
@@ -57,7 +58,7 @@ return [
     'faq' => [
         ['Czy tłumacz brajla jest darmowy?', 'Tak. Jest bezpłatny, nie wymaga rejestracji i działa w przeglądarce.'],
         ['Jakie języki tłumaczy?', 'Angielski stopnia 1 i 2 (UEB), hiszpański, francuski, portugalski, niemiecki, włoski, niderlandzki, polski, łotewski, grecki, rosyjski i arabski. Korzysta z liblouis, otwartej biblioteki brajlowskiej używanej przez czytniki ekranu i programy do brajla.'],
-        ['Czy mogę przetłumaczyć zdjęcie brajla?', 'Nie na tej stronie. Aby czytać brajl na papierze, użyj aplikacji Tłumacz i skaner Braille’a na iPhone’a i Androida: zrób zdjęcie, a pokaże tekst z każdą literą na jej komórce.'],
+        ['Czy mogę przetłumaczyć zdjęcie brajla?', 'Tak, na stronie <a href=":photo">tłumacz brajla ze zdjęcia</a>: prześlij obraz i odczytaj go jako tekst. Do wielu stron użyj aplikacji Tłumacz i skaner Braille’a na iPhone’a i Androida.'],
         ['Jak pisać brajlem?', 'Przełącz na Brajl → Tekst. Dotknij sześciu punktów znaku i naciśnij Dodaj albo na klawiaturze komputera naciśnij razem F, D, S, J, K i L dla punktów 1–6 i puść. Spacja dodaje pusty znak.'],
         ['Czym różni się stopień 1 od stopnia 2?', 'Stopień 1 zapisuje każdą literę. Stopień 2 używa skrótów dla częstych słów i grup liter, żeby oszczędzać miejsce. Większość angielskich książek brajlowskich jest w stopniu 2.'],
     ],

@@ -11,6 +11,7 @@ return [
     'nav_languages' => 'Languages',
     'nav_faq' => 'FAQ',
     'nav_translator' => 'Braille translator',
+    'nav_photo' => 'Braille photo translator',
     'nav_contact' => 'Contact',
     'get_app' => 'Get the app',
     'donate' => 'Donate',

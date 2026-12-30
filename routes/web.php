@@ -12,10 +12,13 @@ use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\TranslationController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\PhotoTranslatorController;
 use App\Http\Controllers\ProfileDeletionController;
 use App\Http\Middleware\CanonicalSiteHost;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SiteLocale;
+use App\Support\AppLink;
+use App\Support\WebScans;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +36,7 @@ Route::middleware(CanonicalSiteHost::class)->group(function () {
             ->group(function () use ($locale, $cfg) {
                 Route::get('/', fn () => view('welcome'))->name('home.'.$locale);
                 Route::get($cfg['translator'], fn () => view('translator'))->name('translator.'.$locale);
+                Route::get($cfg['photo'], [PhotoTranslatorController::class, 'show'])->name('photo.'.$locale);
                 Route::get('contact', [ContactController::class, 'show'])->name('contact.'.$locale);
             });
     }
@@ -50,22 +54,26 @@ Route::middleware(CanonicalSiteHost::class)->group(function () {
 /*
 | braillescanner.com/app: the one link for videos, posts and QR codes. A phone
 | goes straight to its store; anything else lands on the home page (which links
-| both). 302 + no-store, since the answer depends on the device.
+| both). 302 + no-store, since the answer depends on the device. The photo
+| translator's buttons add ?from= (which prompt) and ?store= (App\Support\AppLink).
 */
 Route::get('/app', function (Request $request) {
-    $ua = (string) $request->userAgent();
-    $to = match (true) {
-        (bool) preg_match('/iPhone|iPad|iPod/i', $ua) => 'https://apps.apple.com/app/id1669110413',
-        stripos($ua, 'Android') !== false => 'https://play.google.com/store/apps/details?id=uz.mq.braillerecognition'
-            .'&referrer='.rawurlencode('utm_source=braillescanner.com&utm_medium=app_link'),
-        default => \App\Support\Site::url('home', 'en'),
-    };
+    $prompt = AppLink::prompt($request->query('from'));
+    $store = AppLink::store($request->query('store'), (string) $request->userAgent());
+    if ($prompt !== null && $store !== null && ! WebScans::isBot($request)) {
+        WebScans::count('store', "{$prompt}:{$store}");
+    }
+    $to = AppLink::to($store, $prompt);
 
     return redirect()->away($to)->header('Cache-Control', 'no-store');
 })->name('app.link');
 
 Route::post('/remove-profile', [ProfileDeletionController::class, 'submitRequest'])->name('profile.deletion.submit');
 Route::post('/contact', [ContactController::class, 'send'])->name('contact.send');
+
+// The photo translator page's own calls (CSRF-protected like every form here).
+Route::post('/photo-translator/token', [PhotoTranslatorController::class, 'token'])->middleware('throttle:photo-token')->name('photo.token');
+Route::post('/photo-translator/read', [PhotoTranslatorController::class, 'read'])->name('photo.read');
 
 /*
 | The admin dashboard. Its path segment comes from config('braille.admin_path')

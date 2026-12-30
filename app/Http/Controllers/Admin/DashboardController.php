@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Subscription;
 use App\Models\Translation;
 use App\Models\User;
+use App\Support\BraillooPromo;
 use App\Support\Country;
 use App\Support\Customers;
 use App\Support\PaywallFunnel;
@@ -13,8 +14,8 @@ use App\Support\Period;
 use App\Support\Purchases;
 use App\Support\Sql;
 use App\Support\StoreRanks;
+use App\Support\WebScans;
 use App\Support\WhatsNewStories;
-use App\Support\BraillooPromo;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -76,6 +77,7 @@ class DashboardController extends Controller
             'paywall' => PaywallFunnel::between($period),
             'whatsNew' => WhatsNewStories::between($period),
             'brailloo' => BraillooPromo::between($period),
+            'photoTranslator' => WebScans::between($period),
             'customers' => Customers::portrait($purchases, $period),
             'brailleLanguages' => $this->brailleLanguages($period),
         ];

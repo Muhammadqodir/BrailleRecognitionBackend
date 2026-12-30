@@ -50,6 +50,7 @@ return [
     'langs_lead' => 'Or no tap at all: Auto-detect picks the right one for each page.',
     'langs' => ['English <small>grade 1</small>', 'English <small>grade 2</small>', 'Spanish', 'French', 'Portuguese', 'German', 'Italian', 'Dutch', 'Polish', 'Latvian', 'Greek', 'Russian', 'Uzbek <small>Cyrillic</small>', 'Uzbek <small>Latin</small>', 'Arabic', 'Indonesian'],
     'translator_link' => 'Typing instead of scanning? Try the free online braille translator',
+    'photo_link' => 'Translate a braille photo online',
     'who_eyebrow' => 'Who it\'s for',
     'who_h2' => 'For everyone who supports<br>a braille reader.',
     'who1' => 'Teachers',

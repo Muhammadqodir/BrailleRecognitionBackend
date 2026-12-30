@@ -41,7 +41,8 @@ return [
         'ar' => 'Árabe',
     ],
     'scan_h2' => 'Tem braille no papel?',
-    'scan_p' => 'Tire uma foto em vez de digitar. O app Tradutor Braille e Scanner lê a página inteira e mostra cada letra sobre a sua cela.',
+    'scan_p' => 'Envie uma foto e leia como texto, ou escaneie documentos inteiros com o app Tradutor Braille e Scanner.',
+    'scan_a' => 'Traduzir uma foto',
     'how_h2' => 'Como usar o tradutor braille',
     'how' => [
         ['Escolha o código braille', 'Escolha o idioma e o grau. Em inglês, o grau 2 usa as contrações da maioria dos livros; o grau 1 escreve cada letra.'],
@@ -57,7 +58,7 @@ return [
     'faq' => [
         ['O tradutor braille é grátis?', 'Sim. É grátis, não precisa de cadastro e funciona no seu navegador.'],
         ['Quais idiomas ele traduz?', 'Inglês grau 1 e grau 2 (UEB), espanhol, francês, português, alemão, italiano, holandês, polonês, letão, grego, russo e árabe. Ele usa o liblouis, a biblioteca braille de código aberto usada por leitores de tela e softwares de braille.'],
-        ['Posso traduzir uma foto de braille?', 'Nesta página, não. Para ler braille no papel, use o app Tradutor Braille e Scanner para iPhone e Android: tire uma foto e ele mostra o texto, com cada letra sobre a sua cela.'],
+        ['Posso traduzir uma foto de braille?', 'Sim, na página do <a href=":photo">tradutor de braille por foto</a>: envie uma imagem e leia como texto. Para muitas páginas, use o app Tradutor Braille e Scanner para iPhone e Android.'],
         ['Como digito braille?', 'Mude para Braille → Texto. Toque nos seis pontos de uma cela e em Adicionar, ou no teclado do computador aperte F, D, S, J, K e L juntas para os pontos 1 a 6 e solte. Espaço adiciona uma cela em branco.'],
         ['Qual a diferença entre o grau 1 e o grau 2?', 'O grau 1 escreve cada letra. O grau 2 usa contrações para palavras e grupos de letras frequentes, para economizar espaço. A maioria dos livros em braille inglês usa o grau 2.'],
     ],

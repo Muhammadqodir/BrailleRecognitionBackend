@@ -41,7 +41,8 @@ return [
         'ar' => 'Arabisch',
     ],
     'scan_h2' => 'Braille auf Papier?',
-    'scan_p' => 'Fotografiere es, statt es abzutippen. Die App Braille-Übersetzer &amp; Scanner liest die ganze Seite und zeigt jeden Buchstaben auf seiner Zelle.',
+    'scan_p' => 'Lade ein Foto hoch und lies es als Text, oder scanne ganze Dokumente mit der App Braille-Übersetzer &amp; Scanner.',
+    'scan_a' => 'Foto übersetzen',
     'how_h2' => 'So nutzt du den Braille-Übersetzer',
     'how' => [
         ['Braille-Code wählen', 'Wähle Sprache und Stufe. Im Englischen nutzt Grade 2 die Kürzungen der meisten Bücher; Grade 1 schreibt jeden Buchstaben aus.'],
@@ -57,7 +58,7 @@ return [
     'faq' => [
         ['Ist der Braille-Übersetzer kostenlos?', 'Ja. Er ist kostenlos, braucht keine Anmeldung und läuft in deinem Browser.'],
         ['Welche Sprachen übersetzt er?', 'Englisch Grade 1 und Grade 2 (UEB), Spanisch, Französisch, Portugiesisch, Deutsch, Italienisch, Niederländisch, Polnisch, Lettisch, Griechisch, Russisch und Arabisch. Er nutzt liblouis, die Open-Source-Braille-Bibliothek von Screenreadern und Braille-Software.'],
-        ['Kann ich ein Foto von Braille übersetzen?', 'Nicht auf dieser Seite. Um Braille auf Papier zu lesen, nutze die App Braille-Übersetzer &amp; Scanner für iPhone und Android: Foto machen, und sie zeigt den Text mit jedem Buchstaben auf seiner Zelle.'],
+        ['Kann ich ein Foto von Braille übersetzen?', 'Ja, auf der Seite <a href=":photo">Blindenschrift-Foto übersetzen</a>: Bild hochladen und als Text lesen. Für viele Seiten nutze die App Braille-Übersetzer &amp; Scanner für iPhone und Android.'],
         ['Wie schreibe ich Braille?', 'Wechsle zu Braille → Text. Tippe die sechs Punkte einer Zelle an und drücke Hinzufügen, oder drücke auf einer Computertastatur F, D, S, J, K und L gleichzeitig für die Punkte 1 bis 6 und lass los. Leerzeichen fügt eine leere Zelle ein.'],
         ['Was ist der Unterschied zwischen Grade 1 und Grade 2?', 'Grade 1 schreibt jeden Buchstaben. Grade 2 nutzt Kürzungen für häufige Wörter und Buchstabengruppen, um Platz zu sparen. Die meisten englischen Braille-Bücher sind in Grade 2.'],
     ],

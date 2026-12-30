@@ -49,6 +49,7 @@ return [
     'langs_lead' => 'O nessuno: il riconoscimento automatico sceglie quello giusto per ogni pagina.',
     'langs' => ['Inglese <small>grado 1</small>', 'Inglese <small>grado 2</small>', 'Spagnolo', 'Francese', 'Portoghese', 'Tedesco', 'Italiano', 'Olandese', 'Polacco', 'Lettone', 'Greco', 'Russo', 'Uzbeko <small>cirillico</small>', 'Uzbeko <small>latino</small>', 'Arabo', 'Indonesiano'],
     'translator_link' => 'Preferisci scrivere invece di scansionare? Prova il traduttore braille online gratuito',
+    'photo_link' => 'Traduci online una foto di braille',
     'who_eyebrow' => 'Per chi è',
     'who_h2' => 'Per chi affianca<br>un lettore braille.',
     'who1' => 'Insegnanti',

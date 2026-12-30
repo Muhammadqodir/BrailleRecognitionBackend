@@ -41,7 +41,8 @@ return [
         'ar' => 'Árabe',
     ],
     'scan_h2' => '¿Tienes braille en papel?',
-    'scan_p' => 'Hazle una foto en vez de teclearlo. La app Traductor Braille y Escáner lee la página entera y muestra cada letra sobre su celda.',
+    'scan_p' => 'Sube una foto y léela como texto, o escanea documentos enteros con la app Traductor Braille y Escáner.',
+    'scan_a' => 'Traducir una foto',
     'how_h2' => 'Cómo usar el traductor braille',
     'how' => [
         ['Elige el código braille', 'Elige el idioma y el grado. En inglés, el grado 2 usa las contracciones de la mayoría de los libros; el grado 1 escribe cada letra.'],
@@ -57,7 +58,7 @@ return [
     'faq' => [
         ['¿El traductor braille es gratis?', 'Sí. Es gratuito, no necesita registro y funciona en tu navegador.'],
         ['¿Qué idiomas traduce?', 'Inglés grado 1 y grado 2 (UEB), español, francés, portugués, alemán, italiano, neerlandés, polaco, letón, griego, ruso y árabe. Usa liblouis, la biblioteca braille de código abierto que emplean los lectores de pantalla y el software braille.'],
-        ['¿Puedo traducir una foto de braille?', 'En esta página no. Para leer braille en papel, usa la app Traductor Braille y Escáner para iPhone y Android: haz una foto y te muestra el texto, con cada letra sobre su celda.'],
+        ['¿Puedo traducir una foto de braille?', 'Sí, en la página del <a href=":photo">traductor de braille por foto</a>: sube una imagen y léela como texto. Para muchas páginas, usa la app Traductor Braille y Escáner para iPhone y Android.'],
         ['¿Cómo escribo braille?', 'Cambia a Braille → Texto. Toca los seis puntos de una celda y pulsa Añadir, o en un teclado de ordenador pulsa F, D, S, J, K y L a la vez para los puntos 1 a 6 y suelta. Espacio añade una celda en blanco.'],
         ['¿Qué diferencia hay entre el grado 1 y el grado 2?', 'El grado 1 escribe cada letra. El grado 2 usa contracciones para palabras y grupos de letras frecuentes y así ahorra espacio. La mayoría de los libros en braille inglés usan el grado 2.'],
     ],

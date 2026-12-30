@@ -10,6 +10,7 @@ return [
     'nav_languages' => 'Языки',
     'nav_faq' => 'Вопросы',
     'nav_translator' => 'Онлайн-переводчик',
+    'nav_photo' => 'Переводчик Брайля по фото',
     'nav_contact' => 'Контакты',
     'get_app' => 'Скачать',
     'donate' => 'Поддержать',

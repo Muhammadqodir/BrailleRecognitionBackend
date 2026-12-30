@@ -41,7 +41,8 @@ return [
         'ar' => 'Arabe',
     ],
     'scan_h2' => 'Du braille sur papier ?',
-    'scan_p' => 'Prenez-le en photo au lieu de le taper. L’app Traducteur Braille &amp; Scanner lit toute la page et affiche chaque lettre sur sa cellule.',
+    'scan_p' => 'Envoyez une photo et lisez-la en texte, ou scannez des documents entiers avec l’app Traducteur Braille &amp; Scanner.',
+    'scan_a' => 'Traduire une photo',
     'how_h2' => 'Comment utiliser le traducteur braille',
     'how' => [
         ['Choisissez le code braille', 'Choisissez la langue et le niveau. En anglais, le grade 2 utilise les abréviations de la plupart des livres ; le grade 1 écrit chaque lettre.'],
@@ -57,7 +58,7 @@ return [
     'faq' => [
         ['Le traducteur braille est-il gratuit ?', 'Oui. Il est gratuit, sans inscription, et fonctionne dans votre navigateur.'],
         ['Quelles langues traduit-il ?', 'Anglais grade 1 et grade 2 (UEB), espagnol, français, portugais, allemand, italien, néerlandais, polonais, letton, grec, russe et arabe. Il utilise liblouis, la bibliothèque braille open source des lecteurs d’écran et des logiciels braille.'],
-        ['Puis-je traduire une photo de braille ?', 'Pas sur cette page. Pour lire du braille sur papier, utilisez l’app Traducteur Braille &amp; Scanner pour iPhone et Android : prenez une photo, elle affiche le texte, chaque lettre sur sa cellule.'],
+        ['Puis-je traduire une photo de braille ?', 'Oui, sur la page du <a href=":photo">traducteur braille photo</a> : envoyez une image et lisez-la en texte. Pour plusieurs pages, utilisez l’app Traducteur Braille &amp; Scanner pour iPhone et Android.'],
         ['Comment taper du braille ?', 'Passez en Braille → Texte. Touchez les six points d’une cellule puis Ajouter, ou sur un clavier d’ordinateur appuyez ensemble sur F, D, S, J, K et L pour les points 1 à 6, puis relâchez. Espace ajoute une cellule vide.'],
         ['Quelle différence entre grade 1 et grade 2 ?', 'Le grade 1 écrit chaque lettre. Le grade 2 utilise des abréviations pour les mots et groupes de lettres fréquents afin de gagner de la place. La plupart des livres en braille anglais sont en grade 2.'],
     ],

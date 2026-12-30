@@ -42,7 +42,8 @@ return [
         'ar' => 'Arabic',
     ],
     'scan_h2' => 'Have braille on paper?',
-    'scan_p' => 'Take a photo instead of typing it. The Braille Translator &amp; Scanner app reads the whole page and shows every letter on its cell.',
+    'scan_p' => 'Upload a photo and read it as text, or scan whole documents with the Braille Translator &amp; Scanner app.',
+    'scan_a' => 'Translate a photo',
     'how_h2' => 'How to use the braille translator',
     'how' => [
         ['Pick the braille code', 'Choose the language and grade. For English, Grade 2 uses the contractions found in most books; Grade 1 spells every letter out.'],
@@ -58,7 +59,7 @@ return [
     'faq' => [
         ['Is the braille translator free?', 'Yes. It is free, needs no sign-up and runs in your browser.'],
         ['Which languages does it translate?', 'English Grade 1 and Grade 2 (UEB), Spanish, French, Portuguese, German, Italian, Dutch, Polish, Latvian, Greek, Russian and Arabic. It uses liblouis, the open-source braille library used by screen readers and braille software.'],
-        ['Can I translate a photo of braille?', 'Not on this page. To read braille on paper, use the Braille Translator &amp; Scanner app for iPhone and Android: take a photo and it shows the text, with every letter on its cell.'],
+        ['Can I translate a photo of braille?', 'Yes, on the <a href=":photo">braille photo translator</a> page: upload a picture and read it as text. For many pages, use the Braille Translator &amp; Scanner app for iPhone and Android.'],
         ['How do I type braille?', 'Switch to Braille → Text. Tap the six dots of a cell and press Add, or on a computer keyboard press F, D, S, J, K and L together for dots 1 to 6, then release. Space adds a blank cell.'],
         ['What is the difference between Grade 1 and Grade 2?', 'Grade 1 writes every letter. Grade 2 uses contractions for common words and letter groups to save space. Most English braille books use Grade 2.'],
     ],
