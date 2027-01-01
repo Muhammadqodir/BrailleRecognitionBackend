@@ -1,0 +1,68 @@
+<?php
+
+// The "braille to text" page. Values are HTML (our own text). Braille cells come from the site's own
+// engine (public/translator/louis-worker.js) and read back to the text beside them.
+return [
+    'seo_title' => 'Braille en texte : traduction du braille en français',
+    'seo_description' => 'Traduisez le braille en texte en ligne. Collez le braille, écrivez-le avec les six points ou envoyez une photo, et lisez-le en français. Aussi anglais, espagnol, allemand et plus.',
+    'h1' => 'Traduction du braille en texte',
+    'lead' => 'Transformez le braille en français lisible. Collez-le, écrivez-le avec les six points ou envoyez une photo.',
+    'paper_t' => 'Votre braille est sur papier, sur un panneau ou sur une boîte ?',
+    'paper_p' => 'Inutile de le saisir. Envoyez une photo et lisez le texte.',
+    'paper_a' => 'Envoyer une photo',
+    'sample' => '⠨⠏⠕⠥⠧⠑⠵⠤⠧⠕⠥⠎ ⠇⠊⠗⠑ ⠉⠑⠉⠊ ⠢', // Pouvez-vous lire ceci ?
+    'ways_h2' => 'Trois façons de traduire le braille en texte',
+    'ways' => [
+        ['Avec une photo', 'Le plus simple pour tout ce qui est imprimé en points : une page, une étiquette, une plaque de porte. <a href=":photo">Envoyez une image</a>, le code braille est détecté pour vous.'],
+        ['En le collant', 'Si le braille est déjà à l’écran (⠎⠁⠇⠥⠞), copiez-le dans le cadre ci-dessus. Le texte s’affiche aussitôt.'],
+        ['Point par point', 'Regardez chaque cellule et touchez les mêmes points dans le traducteur, puis ajoutez la cellule. Les points 1, 2, 3 descendent à gauche, les points 4, 5, 6 à droite.'],
+    ],
+    'ex_h2' => 'Du braille que vous pouvez croiser',
+    'ex_try' => 'Ouvrir dans le traducteur',
+    'examples' => [
+        ['⠨⠝⠑ ⠏⠁⠎ ⠞⠕⠥⠉⠓⠑⠗', 'Ne pas toucher', 'Un cartel de musée'],
+        ['⠨⠎⠁⠇⠇⠑ ⠠⠣⠼⠹', 'Salle 204', 'Une plaque de porte. La cellule avant 204 annonce un nombre'],
+        ['⠨⠃⠕⠝ ⠁⠝⠝⠊⠧⠑⠗⠎⠁⠊⠗⠑ ⠖', 'Bon anniversaire !', 'Une carte'],
+        ['⠨⠏⠁⠗⠁⠉⠿⠞⠁⠍⠕⠇ ⠠⠱⠼⠼ ⠍⠛', 'Paracétamol 500 mg', 'Une boîte de médicament'],
+    ],
+    'signs_h2' => 'Lettres et signes propres au français',
+    'signs_p' => 'Chaque lettre accentuée a sa propre cellule. Les majuscules et les nombres sont précédés d’un signe. En France, les chiffres s’écrivent le plus souvent en notation Antoine, comme ici.',
+    'signs' => [
+        ['à', '⠷'],
+        ['â', '⠡'],
+        ['ç', '⠯'],
+        ['é', '⠿'],
+        ['è', '⠮'],
+        ['ê', '⠣'],
+        ['ë', '⠫'],
+        ['î', '⠩'],
+        ['ï', '⠻'],
+        ['ô', '⠹'],
+        ['œ', '⠪'],
+        ['ù', '⠾'],
+        ['û', '⠱'],
+        ['ü', '⠳'],
+        ['A', '⠨⠁'],
+        ['1', '⠠⠡'],
+        ['2', '⠠⠣'],
+        ['.', '⠲'],
+        [',', '⠂'],
+        ['?', '⠢'],
+        ['!', '⠖'],
+    ],
+    'why_h2' => 'Si le texte semble faux',
+    'why' => [
+        ['Choisissez la bonne langue', 'La même cellule peut être une autre lettre dans une autre langue. Choisissez la langue dans laquelle le braille a été écrit, pas la vôtre.'],
+        ['Vérifiez le sens', 'À l’envers, la plupart des cellules deviennent d’autres cellules valables et le texte n’a plus de sens. Sur une page, les lignes commencent en général à gauche.'],
+        ['Pensez au braille abrégé', 'Beaucoup de livres français sont en braille abrégé, où un mot tient en une ou deux cellules. Cette page lit le braille intégral, écrit lettre par lettre.'],
+        ['Recomptez les points', 'Un point oublié change la lettre : ⠃ est b, ⠁ est a. Le braille usé se voit mieux avec une lumière de côté.'],
+    ],
+    'faq_h2' => 'Vos questions, nos réponses',
+    'faq' => [
+        ['Comment traduire du braille en français ?', 'S’il est sur papier, <a href=":photo">envoyez une photo</a>. Si vous l’avez en caractères, collez-les dans le traducteur de cette page. Vous pouvez aussi écrire chaque cellule avec les six points.'],
+        ['Que dit le braille sur les boîtes de médicaments ?', 'En général le nom du médicament, souvent avec son dosage. Dans l’Union européenne, le nom doit figurer en braille sur la boîte.'],
+        ['Le braille est-il le même dans toutes les langues ?', 'Non. Les lettres de a à z sont le plus souvent les mêmes, mais les lettres accentuées, la ponctuation et les abréviations changent.'],
+        ['Quel braille puis-je coller ?', 'Le braille Unicode, les caractères qui ressemblent à des points (⠁⠃⠉). Les fichiers BRF l’enregistrent avec des caractères ordinaires du clavier, qui ne sont pas lus ici.'],
+        ['Puis-je traduire un texte en braille ?', 'Oui. Touchez Texte → Braille ou ouvrez le <a href=":translator">traducteur braille</a>.'],
+    ],
+];

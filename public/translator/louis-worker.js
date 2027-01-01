@@ -9,8 +9,8 @@
  *  - Strings go in and out with correct buffer sizes (its easy-api wrapper
  *    passes byte counts where liblouis expects characters).
  *
- * Braille -> text: liblouis's own back-translation is used where it is
- * reliable in this build (English and French). For the other codes the
+ * Braille -> text: liblouis's own back-translation is used for English, with
+ * punctuation split off the words first (see readUeb). For the other codes the
  * reading is derived from the same table: every letter, letter group, digit
  * and mark is translated forward once, and cells are read back through that
  * map, with the table's own capital and number signs.
@@ -117,6 +117,9 @@ function read(table, a, cells) {
     if (r.numSign && s.slice(i, i + r.numSign.length).join('') === r.numSign) { num = true; i += r.numSign.length; continue; }
     if (num) {
       if (r.digits[ch] !== undefined) { out += r.digits[ch]; i++; continue; }
+      // 3,50 and 10:30 are one number; French writes the space in 10 000 as a cell.
+      var mid = r.map[ch] === "'" ? ' ' : r.map[ch];
+      if (r.digits[s[i + 1]] !== undefined && /^[.,:\/ ]$/.test(mid || '')) { out += mid; i++; continue; }
       num = false;
     }
     if (r.caps && s.slice(i, i + r.caps.length).join('') === r.caps) {
@@ -140,21 +143,72 @@ function read(table, a, cells) {
   return out;
 }
 
+// English (UEB). This build reads a short form wrong when punctuation touches it ("this." gives
+// "th."), so each word goes to liblouis without its punctuation, which is put back afterwards.
+var UEB_END = [['⠠⠴', '’'], ['⠐⠜', ')'], ['⠨⠜', ']'], ['⠴', '"'], ['⠲', '.'], ['⠂', ','], ['⠖', '!'], ['⠦', '?'], ['⠆', ';'], ['⠒', ':']];
+var UEB_BRACKET = [['⠐⠣', '('], ['⠨⠣', '[']];
+var UEB_QUOTE = [['⠠⠦', '‘'], ['⠦', '"']];
+// Endings after an apostrophe: the letter before them may be a short form (it's, you're, can't).
+var UEB_ENDING = { '⠎': 's', '⠞': 't', '⠙': 'd', '⠗⠑': 're', '⠇⠇': 'll', '⠧⠑': 've' };
+// Words made only of low cells: alone they are words, not punctuation. And two this build reads wrong.
+var UEB_WORDS = { '⠶': 'were', '⠠⠶': 'Were', '⠦': 'his', '⠠⠦': 'His', '⠴': 'was', '⠠⠴': 'Was', '⠆': 'be', '⠠⠆': 'Be', '⠢': 'enough', '⠠⠢': 'Enough', '⠔': 'in', '⠠⠔': 'In',
+  '⠋⠌': 'first', '⠠⠋⠌': 'First', '⠟⠅': 'quick', '⠠⠟⠅': 'Quick' };
+var UEB_DOUBLE = { '⠂': '⠑⠁', '⠆': '⠃⠃', '⠒': '⠉⠉', '⠖': '⠋⠋', '⠶': '⠛⠛' };
+function readUeb(table, line) {
+  var words = line.replace(/⠀/g, ' ').split(/( +)/);
+  for (var i = 0; i < words.length; i++) {
+    if (!isCells(words[i])) continue;
+    var w = words[i], before = '', after = '';
+    var open = function (marks) {
+      for (var b = 0; b < marks.length && !UEB_WORDS[w]; b++) {
+        var c = marks[b][0];
+        if (w.length > c.length && w.slice(0, c.length) === c) { w = w.slice(c.length); before += marks[b][1]; b = -1; }
+      }
+    };
+    open(UEB_BRACKET);
+    for (var e = 0; e < UEB_END.length && !UEB_WORDS[w]; e++) {
+      var c = UEB_END[e][0];
+      if (w.length > c.length && w.slice(-c.length) === c) { w = w.slice(0, -c.length); after = UEB_END[e][1] + after; e = -1; }
+    }
+    open(UEB_QUOTE);
+    var ap = w.match(/^(⠠?.)⠄(.+)$/);
+    if (ap && UEB_ENDING[ap[2]]) { w = ap[1]; after = '’' + UEB_ENDING[ap[2]] + after; }
+    // Groups after a letter that is also a short form are spelled out, or "red" gives "rathered",
+    // and doubled letters inside a word, or "puffed" gives "pu!ed".
+    if (!UEB_WORDS[w]) {
+      w = w.replace(/⠻/g, '⠑⠗').replace(/⠬/g, '⠊⠝⠛').replace(/⠫/g, '⠑⠙');
+      if (w.indexOf('⠼') < 0) {
+        w = w.replace(/([^⠠⠄⠤⠐⠘⠨⠸⠰])([⠂⠆⠒⠖⠶])(?=[^⠠⠄⠤⠂⠆⠒⠖⠶⠲⠦⠴⠐⠘⠨⠸⠰])/g, function (all, left, low) { return left + UEB_DOUBLE[low]; });
+      }
+    }
+    words[i] = { before: before, core: w, after: after };
+  }
+  var cores = words.map(function (x) { return x.core || x; });
+  var whole = louis(table, cores.join(''), true);
+  if (whole === null) return null;
+  // Read together (a capitals passage runs over several words), then matched up again by the spaces.
+  var read = whole.split(/( +)/);
+  if (read.length !== words.length) return louis(table, line, true);
+  return words.map(function (x, n) { return x.core ? x.before + (UEB_WORDS[x.core] || read[n]) + x.after : read[n]; }).join('');
+}
+
 onmessage = function (e) {
   var m = e.data, out = null;
   // Line by line, so a long text never needs one huge buffer; any failed line fails the whole.
-  function byLine(back) {
+  function byLine(back, ueb) {
     var res = [], parts = m.text.split('\n');
     for (var i = 0; i < parts.length; i++) {
+      // Typed or pasted text: the curly apostrophe is the same sign as the straight one.
+      if (!back) parts[i] = parts[i].replace(/’/g, "'");
       if (!parts[i]) { res.push(''); continue; }
-      var r = louis(m.table, parts[i], back);
+      var r = ueb ? readUeb(m.table, parts[i]) : louis(m.table, parts[i], back);
       if (r === null) return null;
       res.push(r);
     }
     return res.join('\n');
   }
   try {
-    out = !m.back ? byLine(false) : m.alphabet ? read(m.table, m.alphabet, m.text) : byLine(true);
+    out = !m.back ? byLine(false) : m.alphabet && m.alphabet.letters ? read(m.table, m.alphabet, m.text) : byLine(true, !!(m.alphabet && m.alphabet.ueb));
   } catch (err) {
     // An abort() leaves liblouis unusable: the page starts a new worker.
     postMessage({ id: m.id, out: null, dead: /abort/i.test(String(err)) });

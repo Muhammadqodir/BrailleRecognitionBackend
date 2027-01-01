@@ -37,6 +37,7 @@ Route::middleware(CanonicalSiteHost::class)->group(function () {
                 Route::get('/', fn () => view('welcome'))->name('home.'.$locale);
                 Route::get($cfg['translator'], fn () => view('translator'))->name('translator.'.$locale);
                 Route::get($cfg['photo'], [PhotoTranslatorController::class, 'show'])->name('photo.'.$locale);
+                Route::get($cfg['totext'], fn () => view('totext'))->name('totext.'.$locale);
                 Route::get('contact', [ContactController::class, 'show'])->name('contact.'.$locale);
             });
     }

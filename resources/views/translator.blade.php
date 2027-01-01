@@ -9,25 +9,6 @@
     use App\Support\Site;
     $loc = app()->getLocale();
     $base = Site::base();
-    // Braille codes: liblouis table list (unicode.dis first, so cells come out as Unicode braille)
-    // and, where this liblouis build cannot read braille back itself, the alphabet the worker
-    // derives its reading map from.
-    $marks = ".,;:?!()\"'-";
-    $tables = [
-        "en-g2" => ["t" => "unicode.dis,en-ueb-g2.ctb"],
-        "en-g1" => ["t" => "unicode.dis,en-ueb-g1.ctb"],
-        "es" => ["t" => "unicode.dis,es-g1.ctb", "a" => ["letters" => "abcdefghijklmnopqrstuvwxyzáéíóúüñ", "marks" => $marks."¿¡", "opening" => ["?" => "¿", "!" => "¡"]]],
-        "fr" => ["t" => "unicode.dis,fr-bfu-comp6.utb"],
-        "pt" => ["t" => "unicode.dis,pt-pt-g1.utb", "a" => ["letters" => "abcdefghijklmnopqrstuvwxyzáàâãçéêíóôõúü", "marks" => $marks]],
-        "de" => ["t" => "unicode.dis,de-de-g1.ctb", "a" => ["cells" => ["346" => "ie", "16" => "au", "126" => "eu", "146" => "ei", "1456" => "ch", "156" => "sch", "34" => "äu", "23456" => "st"], "groups" => ["sch", "äu", "au", "eu", "ei", "ie", "ch", "st"], "letters" => "abcdefghijklmnopqrstuvwxyzäöüß", "marks" => $marks]],
-        "it" => ["t" => "unicode.dis,it-it-comp6.utb", "a" => ["letters" => "abcdefghijklmnopqrstuvwxyzàèéìíòóùú", "marks" => $marks]],
-        "nl" => ["t" => "unicode.dis,nl-NL-g0.utb", "a" => ["letters" => "abcdefghijklmnopqrstuvwxyzëïéèäöü", "marks" => $marks]],
-        "pl" => ["t" => "unicode.dis,Pl-Pl-g1.utb", "a" => ["letters" => "abcdefghijklmnopqrstuvwxyząćęłńóśźż", "marks" => $marks]],
-        "lv" => ["t" => "unicode.dis,Lv-Lv-g1.utb", "a" => ["letters" => "abcdefghijklmnopqrstuvwxyzāčēģīķļņšūž", "marks" => $marks]],
-        "el" => ["t" => "unicode.dis,el.ctb", "a" => ["letters" => "αβγδεζηθικλμνξοπρστυφχψωάέήίόύώϊϋΐΰς", "marks" => $marks]],
-        "ru" => ["t" => "unicode.dis,ru-ru-g1.utb", "a" => ["letters" => "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "marks" => $marks]],
-        "ar" => ["t" => "unicode.dis,ar-ar-g1.utb", "a" => ["letters" => "ابتثجحخدذرزسشصضطظعغفقكلمنهويءآأإؤئىة", "marks" => $marks]],
-    ];
     $start = Site::locales()[$loc]['table'];
     // Dots of the letters on the alphabet chart (the Latin and the Russian alphabet).
     $dots = [
@@ -89,19 +70,8 @@
 
 @section('head')
 @include('partials.tool-style')
+@include('partials.translator-style')
 <style>
-.icon-btn{width:40px;height:40px;border-radius:12px;border:0;background:var(--alt);color:var(--ink);display:grid;place-items:center;cursor:pointer}
-.icon-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pane textarea,.pane output{flex:1;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:19px;line-height:1.55;padding:10px 18px 56px;resize:none;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:200px}
-#out.dots-view{display:block}
-.pad{display:none;margin-top:16px;padding:16px;border-radius:18px;background:var(--alt);align-items:center;gap:20px;flex-wrap:wrap}
-.pad.on{display:flex}
-.dots{display:grid;grid-template-columns:repeat(2,52px);grid-template-rows:repeat(3,52px);grid-auto-flow:column;gap:8px}
-.dots button{border-radius:50%;border:2px solid var(--line);background:var(--surface);color:var(--muted);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
-.dots button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
-.pad .keys{display:flex;flex-wrap:wrap;gap:8px}
-.pad .keys .btn{height:44px}
-.pad p{flex-basis:100%;font-size:14px;color:var(--muted)}
 .abc{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px;margin-top:22px}
 .abc div{background:var(--surface);border-radius:16px;box-shadow:var(--card-shadow),inset 0 0 0 1px var(--card-line);padding:12px 2px 10px;text-align:center}
 .abc svg{width:26px;height:39px;display:block;margin:0 auto 8px}
@@ -109,7 +79,6 @@
 .abc circle.o{fill:var(--line)}
 .abc b{font-size:18px}
 .abc span{display:block;white-space:nowrap;font-size:11px;color:var(--muted)}
-@media(max-width:760px){.pane textarea,.pane output{min-height:140px}}
 </style>
 @endsection
 
@@ -123,58 +92,16 @@
 
 <section class="page-body">
   <div class="wrap">
-    <div class="card tool" id="tool" data-start="{{ $start }}">
-      <div class="bar">
-        <label class="sr" for="table" style="position:absolute;left:-9999px">{{ __('translator.language') }}</label>
-        <select id="table">
-          @foreach (__('translator.tables') as $id => $name)
-            <option value="{{ $id }}" @selected($id === $start)>{{ $name }}</option>
-          @endforeach
-        </select>
-        <div class="seg" role="group">
-          <button type="button" id="toB" aria-pressed="true">{!! __('translator.to_braille') !!}</button>
-          <button type="button" id="toT" aria-pressed="false">{!! __('translator.to_text') !!}</button>
-        </div>
-        <button type="button" class="icon-btn" id="swap" aria-label="{{ __('translator.swap') }}" title="{{ __('translator.swap') }}"><svg viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
-      </div>
-      <div class="panes">
-        <div class="pane">
-          <label for="src" id="srcLab">{{ __('translator.text') }}</label>
-          <textarea id="src" spellcheck="false" placeholder="{{ __('translator.text_placeholder') }}">{{ __('translator.sample') }}</textarea>
-          <div class="acts"><button type="button" class="chipbtn" id="clear">{{ __('translator.clear') }}</button></div>
-        </div>
-        <div class="pane out">
-          <span class="lab" id="outLab">{{ __('translator.braille') }}</span>
-          <output id="out" class="braille-font" for="src" aria-live="polite"></output>
-          <div class="acts"><button type="button" class="chipbtn" id="copy">{{ __('translator.copy') }}</button></div>
-        </div>
-      </div>
-      <div class="status" id="status" role="status">{{ __('translator.loading') }}</div>
-      <div class="pad" id="pad">
-        <div class="dots" id="dots">
-          @foreach ([1, 2, 3, 4, 5, 6] as $d)
-            <button type="button" data-d="{{ $d }}" aria-pressed="false" aria-label="{{ __('translator.dot') }} {{ $d }}">{{ $d }}</button>
-          @endforeach
-        </div>
-        <div class="keys">
-          <button type="button" class="btn" id="padAdd">{{ __('translator.pad_add') }}</button>
-          <button type="button" class="chipbtn" id="padSpace" style="height:44px">{{ __('translator.pad_space') }}</button>
-          <button type="button" class="chipbtn" id="padDel" style="height:44px">{{ __('translator.pad_delete') }}</button>
-        </div>
-        <p>{{ __('translator.pad_hint') }}</p>
-      </div>
-    </div>
+    @include('partials.translator-tool', ['toText' => false, 'sample' => __('translator.sample')])
 
     <div class="card scan">
       <div>
         <h2>{!! __('translator.scan_h2') !!}</h2>
         <p>{!! __('translator.scan_p') !!}</p>
         <a class="photo-link" href="{{ Site::path('photo', $loc) }}">{!! __('translator.scan_a') !!} <span aria-hidden="true">→</span></a>
+        <br><a class="photo-link" href="{{ Site::path('totext', $loc) }}">{{ __('site.nav_totext') }} <span aria-hidden="true">→</span></a>
       </div>
-      <div class="stores">
-        <a class="store" href="https://apps.apple.com/app/id1669110413" target="_blank"><svg viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg><span><small>{!! __('site.appstore_small') !!}</small><b>{!! __('site.appstore') !!}</b></span></a>
-        <a class="store" href="https://play.google.com/store/apps/details?id=uz.mq.braillerecognition" target="_blank"><svg viewBox="0 0 24 24"><path d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1zm11.6 11.6 2.5 2.5-11.3 6.4 8.8-8.9zm3.9-3.9 3 1.7c.8.5.8 1.6 0 2.1l-3 1.7-2.7-2.7 2.7-2.8zM6.4 1.7l11.3 6.4-2.5 2.5-8.8-8.9z"/></svg><span><small>{!! __('site.play_small') !!}</small><b>{!! __('site.play') !!}</b></span></a>
-      </div>
+      @include('partials.store-badges')
     </div>
   </div>
 </section>
@@ -223,102 +150,5 @@
 @endsection
 
 @section('scripts')
-<script>
-(() => {
-  const TABLES = {!! json_encode($tables, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS) !!};
-  const L = {!! json_encode(['text' => __('translator.text'), 'braille' => __('translator.braille'), 'tp' => __('translator.text_placeholder'), 'bp' => __('translator.braille_placeholder'), 'copied' => __('translator.copied'), 'copy' => __('translator.copy'), 'error' => __('translator.error'), 'loading' => __('translator.loading')], JSON_UNESCAPED_UNICODE) !!};
-  const $ = id => document.getElementById(id);
-  const src = $('src'), out = $('out'), sel = $('table'), status = $('status'), pad = $('pad');
-  let back = false, worker = null, ready = false, seq = 0, latest = 0, timer = 0;
-
-  try { const t = localStorage.getItem('brailleTable'); if (t && TABLES[t]) sel.value = t; } catch (e) {}
-
-  function start() {
-    if (worker) return;
-    worker = new Worker('/translator/louis-worker.js');
-    worker.onmessage = e => {
-      const m = e.data;
-      if (m.ready) { ready = true; status.textContent = ''; run(); return; }
-      if (m.dead) { worker.terminate(); worker = null; ready = false; }
-      if (m.id !== latest) return;
-      if (m.out === null) { status.textContent = L.error; return; }
-      status.textContent = '';
-      show(m.out);
-    };
-    worker.onerror = () => { status.textContent = L.error; };
-  }
-  @include('partials.dot-cells')
-  let last = '';
-  function show(s) {
-    last = s;
-    if (back || !s) { out.classList.remove('dots-view'); out.textContent = s; return; }
-    out.classList.add('dots-view');
-    out.innerHTML = drawCells(s) + `<span class="sr">${esc(s)}</span>`;
-  }
-  function run() {
-    if (!src.value) { show(''); return; }
-    if (!ready) { start(); status.textContent = L.loading; return; }
-    latest = ++seq;
-    const c = TABLES[sel.value];
-    worker.postMessage({ id: latest, back, table: c.t, alphabet: back ? (c.a || null) : null, text: src.value });
-  }
-  const soon = () => { clearTimeout(timer); timer = setTimeout(run, 120); };
-
-  function setMode(toText) {
-    back = toText;
-    $('toB').setAttribute('aria-pressed', String(!back));
-    $('toT').setAttribute('aria-pressed', String(back));
-    $('srcLab').textContent = back ? L.braille : L.text;
-    $('outLab').textContent = back ? L.text : L.braille;
-    src.placeholder = back ? L.bp : L.tp;
-    src.classList.toggle('braille-font', back);
-    out.classList.toggle('braille-font', !back);
-    pad.classList.toggle('on', back);
-  }
-  $('toB').onclick = () => { if (back) { setMode(false); src.value = ''; show(''); src.focus(); } };
-  $('toT').onclick = () => { if (!back) { setMode(true); src.value = ''; show(''); src.focus(); } };
-  $('swap').onclick = () => { const o = last; setMode(!back); src.value = o; run(); };
-  $('clear').onclick = () => { src.value = ''; show(''); src.focus(); };
-  $('copy').onclick = async e => {
-    try { await navigator.clipboard.writeText(last); e.target.textContent = L.copied; setTimeout(() => e.target.textContent = L.copy, 1400); } catch (err) {}
-  };
-  sel.onchange = () => { try { localStorage.setItem('brailleTable', sel.value); } catch (e) {} run(); };
-  src.addEventListener('input', soon);
-
-  // Writing braille: tap the six dots, or press F D S J K L together (dots 1-6), like a braille keyboard.
-  const dotBtns = [...document.querySelectorAll('#dots button')];
-  const cellOf = ds => String.fromCharCode(0x2800 + ds.reduce((m, d) => m | (1 << (d - 1)), 0));
-  function insert(s) {
-    const a = src.selectionStart ?? src.value.length, b = src.selectionEnd ?? a;
-    src.value = src.value.slice(0, a) + s + src.value.slice(b);
-    src.selectionStart = src.selectionEnd = a + s.length;
-    soon();
-  }
-  dotBtns.forEach(b => b.onclick = () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')));
-  $('padAdd').onclick = () => {
-    const ds = dotBtns.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => +b.dataset.d);
-    if (!ds.length) return;
-    insert(cellOf(ds)); dotBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
-  };
-  $('padSpace').onclick = () => insert(' ');
-  $('padDel').onclick = () => { const a = src.selectionStart; if (a > 0) { src.value = src.value.slice(0, a - 1) + src.value.slice(a); src.selectionStart = src.selectionEnd = a - 1; soon(); } };
-  const KEY = { f: 1, d: 2, s: 3, j: 4, k: 5, l: 6 };
-  let held = new Set(), chord = new Set();
-  src.addEventListener('keydown', e => {
-    if (!back || e.ctrlKey || e.metaKey || e.altKey) return;
-    const d = KEY[e.key.toLowerCase()];
-    if (d) { e.preventDefault(); held.add(d); chord.add(d); }
-  });
-  src.addEventListener('keyup', e => {
-    const d = KEY[e.key.toLowerCase()];
-    if (!back || !d) return;
-    held.delete(d);
-    if (!held.size && chord.size) { insert(cellOf([...chord])); chord = new Set(); }
-  });
-
-  // The engine loads once the page is idle, or at the first keystroke.
-  (window.requestIdleCallback || (f => setTimeout(f, 800)))(start);
-  run();
-})();
-</script>
+@include('partials.translator-script', ['toText' => false])
 @endsection

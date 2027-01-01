@@ -215,6 +215,7 @@ footer .social svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-w
       <nav>
         <a href="{{ Site::path('translator', $loc) }}">{{ __('site.nav_translator') }}</a>
         <a href="{{ Site::path('photo', $loc) }}">{{ __('site.nav_photo') }}</a>
+        <a href="{{ Site::path('totext', $loc) }}">{{ __('site.nav_totext') }}</a>
         <a href="https://buymeacoffee.com/braillerecognition">{{ __('site.donate') }}</a>
         <a href="{{ Site::path('contact', $loc) }}">{{ __('site.contact_us') }}</a>
         <a href="/privacy-policy" @if (request()->is('privacy-policy')) aria-current="page" @endif>{{ __('site.privacy') }}</a>

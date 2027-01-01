@@ -12,6 +12,7 @@ return [
     'nav_faq' => 'FAQ',
     'nav_translator' => 'Braille translator',
     'nav_photo' => 'Braille photo translator',
+    'nav_totext' => 'Braille to text',
     'nav_contact' => 'Contact',
     'get_app' => 'Get the app',
     'donate' => 'Donate',
