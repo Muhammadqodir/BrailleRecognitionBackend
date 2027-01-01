@@ -18,6 +18,7 @@ use App\Http\Middleware\CanonicalSiteHost;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SiteLocale;
 use App\Support\AppLink;
+use App\Support\Site;
 use App\Support\WebScans;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -37,7 +38,8 @@ Route::middleware(CanonicalSiteHost::class)->group(function () {
                 Route::get('/', fn () => view('welcome'))->name('home.'.$locale);
                 Route::get($cfg['translator'], fn () => view('translator'))->name('translator.'.$locale);
                 Route::get($cfg['photo'], [PhotoTranslatorController::class, 'show'])->name('photo.'.$locale);
-                Route::get($cfg['totext'], fn () => view('totext'))->name('totext.'.$locale);
+                // Once a page of its own, now part of the translator.
+                Route::permanentRedirect($cfg['totext'], Site::path('translator', $locale));
                 Route::get('contact', [ContactController::class, 'show'])->name('contact.'.$locale);
             });
     }

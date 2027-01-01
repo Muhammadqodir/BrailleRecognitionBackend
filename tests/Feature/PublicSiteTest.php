@@ -14,7 +14,7 @@ class PublicSiteTest extends TestCase
     public function test_every_language_has_its_home_translators_and_contact_pages(): void
     {
         foreach (array_keys(Site::locales()) as $locale) {
-            foreach (['home', 'translator', 'photo', 'totext', 'contact'] as $page) {
+            foreach (['home', 'translator', 'photo', 'contact'] as $page) {
                 $this->get(Site::path($page, $locale))
                     ->assertOk()
                     ->assertSee('<html lang="'.$locale.'"', false)
@@ -24,23 +24,24 @@ class PublicSiteTest extends TestCase
         }
     }
 
-    public function test_braille_to_text_page_has_its_own_words_and_opens_reading_braille(): void
+    public function test_translator_has_its_own_words_and_opens_reading_braille(): void
     {
         $titles = [];
         foreach (array_keys(Site::locales()) as $locale) {
-            $html = $this->get(Site::path('totext', $locale))->assertOk()->getContent();
+            $html = $this->get(Site::path('translator', $locale))->assertOk()->getContent();
             preg_match('~<title>(.*?)</title>~s', $html, $m);
             $titles[] = $m[1];
             $this->assertStringContainsString('let back = true,', $html);
             $this->assertMatchesRegularExpression('~<textarea id="src"[^>]*>[⠀-⣿ ]+</textarea>~u', $html);
             $this->assertStringContainsString('href="'.Site::path('photo', $locale).'"', $html);
-            $this->assertDoesNotMatchRegularExpression('/\b(totext|translator|site)\.[a-z_]{2,}|:photo|:translator/', strip_tags(preg_replace('~<(script|style).*?</\1>~s', '', $html)));
-            $this->assertSame(array_keys(__('totext', [], 'en')), array_keys(__('totext', [], $locale)));
+            $this->assertDoesNotMatchRegularExpression('/\b(translator|site)\.[a-z_]{2,}|:photo|:translator/', strip_tags(preg_replace('~<(script|style).*?</\1>~s', '', $html)));
+            $this->assertSame(array_keys(__('translator', [], 'en')), array_keys(__('translator', [], $locale)));
+            // The page "braille to text" was for a day sends its visitors and its ranking here.
+            $old = ($locale === 'en' ? '' : '/'.$locale).'/'.Site::locales()[$locale]['totext'];
+            $this->get($old)->assertStatus(301)->assertRedirect(Site::path('translator', $locale));
             foreach (['home', 'translator', 'photo'] as $from) {
-                $this->get(Site::path($from, $locale))->assertSee('href="'.Site::path('totext', $locale).'"', false);
+                $this->get(Site::path($from, $locale))->assertSee('href="'.Site::path('translator', $locale).'"', false)->assertDontSee('href="'.$old.'"', false);
             }
-            // The text translator still opens the other way round.
-            $this->get(Site::path('translator', $locale))->assertSee('let back = false,', false)->assertSee(e(__('translator.sample', [], $locale)), false);
         }
         $this->assertCount(count(Site::locales()), array_unique($titles));
     }
@@ -70,10 +71,9 @@ class PublicSiteTest extends TestCase
         foreach (array_keys(Site::locales()) as $locale) {
             $this->assertStringContainsString('<loc>'.Site::url('translator', $locale).'</loc>', $xml);
             $this->assertStringContainsString('<loc>'.Site::url('photo', $locale).'</loc>', $xml);
-            $this->assertStringContainsString('<loc>'.Site::url('totext', $locale).'</loc>', $xml);
             $this->assertStringContainsString('<loc>'.Site::url('contact', $locale).'</loc>', $xml);
         }
-        $this->assertSame(5 * count(Site::locales()), substr_count($xml, '<lastmod>'));
+        $this->assertSame(4 * count(Site::locales()), substr_count($xml, '<lastmod>'));
     }
 
     public function test_indexnow_sends_every_language_page(): void
@@ -86,7 +86,7 @@ class PublicSiteTest extends TestCase
 
         Http::assertSent(fn ($r) => $r['host'] === config('site.host')
             && $r['key'] === $key
-            && count($r['urlList']) === 4 * count(Site::locales())
+            && count($r['urlList']) === 3 * count(Site::locales())
             && in_array(Site::url('translator', 'ru'), $r['urlList'], true));
     }
 

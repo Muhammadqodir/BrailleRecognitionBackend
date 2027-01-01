@@ -59,7 +59,7 @@
   $('copy').onclick = async e => {
     try { await navigator.clipboard.writeText(last); e.target.textContent = L.copied; setTimeout(() => e.target.textContent = L.copy, 1400); } catch (err) {}
   };
-  // Examples on the braille to text page: open one in the translator.
+  // Examples further down the page: open one in the translator.
   document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
     sel.value = $('tool').dataset.start; setMode(true); src.value = b.dataset.try; run();
     $('tool').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });

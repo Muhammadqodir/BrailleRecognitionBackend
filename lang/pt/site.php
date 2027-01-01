@@ -11,7 +11,6 @@ return [
     'nav_faq' => 'Dúvidas',
     'nav_translator' => 'Tradutor braille',
     'nav_photo' => 'Tradutor braille por foto',
-    'nav_totext' => 'Braille para texto',
     'nav_contact' => 'Contato',
     'get_app' => 'Baixar o app',
     'donate' => 'Doar',

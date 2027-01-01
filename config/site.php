@@ -27,7 +27,6 @@ return [
         'home' => '2026-12-30',
         'translator' => '2027-01-01',
         'photo' => '2026-12-30',
-        'totext' => '2027-01-01',
         'contact' => '2026-12-03',
     ],
 
@@ -37,8 +36,8 @@ return [
     /*
     | The languages the home page and the translator come in. English lives at
     | the root, the rest under their code (/es, /es/traductor-braille). Each
-    | has its own words for the translators' addresses (typed text, photo, and braille to text), and the translator's
-    | starting braille table.
+    | has its own words for the translators' addresses (typed, photo), its
+    | starting braille table, and 'totext', an old address that redirects to the translator.
     */
     'locales' => [
         'en' => ['name' => 'English', 'og' => 'en_US', 'translator' => 'braille-translator', 'photo' => 'braille-translator-from-image', 'totext' => 'braille-to-text', 'table' => 'en-g2'],

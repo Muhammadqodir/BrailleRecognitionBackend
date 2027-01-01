@@ -14,12 +14,12 @@ class IndexNow extends Command
 {
     protected $signature = 'site:indexnow';
 
-    protected $description = 'Submit the home and translator pages (typed, photo, braille to text) in every language to IndexNow (Bing, Yandex)';
+    protected $description = 'Submit the home and translator pages (typed, photo) in every language to IndexNow (Bing, Yandex)';
 
     public function handle(): int
     {
         $urls = [];
-        foreach (['home', 'translator', 'photo', 'totext'] as $page) {
+        foreach (['home', 'translator', 'photo'] as $page) {
             foreach (array_keys(Site::locales()) as $locale) {
                 $urls[] = Site::url($page, $locale);
             }

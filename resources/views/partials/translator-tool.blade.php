@@ -1,6 +1,6 @@
 {{--
     The typed translator: braille code, direction, the two panes and the six-dot pad.
-    Used by the text translator page and the "braille to text" page, with partials/translator-script.
+    Used by the braille translator page, with partials/translator-script.
     $start: braille code; $toText: opens as Braille -> Text; $sample: what is in it at first.
 --}}
     <div class="card tool" id="tool" data-start="{{ $start }}">
